@@ -208,6 +208,8 @@ describe("loginUser", () => {
 
     expect(result.session).toEqual(sessionResult.session);
     expect(result.refreshToken).toBe(sessionResult.refreshToken);
+
+    expect(mocks.resetAccountThrottle).toHaveBeenCalledWith(activeUser.email);
   });
 
   it("should normalize email before looking up the user", async () => {

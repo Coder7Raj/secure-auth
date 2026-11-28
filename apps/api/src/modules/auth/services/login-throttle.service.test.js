@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 
 // Fail safely if the test database is not selected.
 const databaseUrl = process.env.DATABASE_URL
@@ -23,11 +31,38 @@ const { prisma } = await import("../../../lib/prisma.js");
 const { consumeLoginAttempt, resetAccountThrottle, resetIpThrottle } =
   await import("./login-throttle.service.js");
 
+const trackedEmails = new Set();
+const trackedIps = new Set();
+
+async function consume(input) {
+  trackedEmails.add(input.email.trim().toLowerCase());
+  trackedIps.add(input.ipAddress);
+
+  return consumeLoginAttempt(input);
+}
+
 describe("Login throttle service integration tests", () => {
   const testId = randomUUID();
 
   const email = `throttle-${testId}@example.com`;
   const ipAddress = "192.0.2.100";
+
+  afterEach(async () => {
+    for (const trackedEmail of trackedEmails) {
+      await resetAccountThrottle(trackedEmail);
+    }
+
+    for (const trackedIp of trackedIps) {
+      await resetIpThrottle(trackedIp);
+    }
+
+    trackedEmails.clear();
+    trackedIps.clear();
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
 
   beforeAll(async () => {
     await prisma.$connect();
@@ -58,7 +93,7 @@ describe("Login throttle service integration tests", () => {
   describe("Account throttling", () => {
     it("should allow the first five attempts", async () => {
       for (let attempt = 1; attempt <= 5; attempt += 1) {
-        const result = await consumeLoginAttempt({
+        const result = await consume({
           email,
           ipAddress: `${ipAddress.slice(0, -1)}${attempt}`,
         });
@@ -72,7 +107,7 @@ describe("Login throttle service integration tests", () => {
 
       for (let attempt = 0; attempt < 6; attempt += 1) {
         results.push(
-          await consumeLoginAttempt({
+          await consume({
             email,
             ipAddress: `${ipAddress.slice(0, -1)}${attempt}`,
           }),
@@ -86,40 +121,40 @@ describe("Login throttle service integration tests", () => {
     });
 
     it("should normalize account emails", async () => {
-      await consumeLoginAttempt({
+      await consume({
         email: email.toUpperCase(),
         ipAddress,
       });
 
-      const result = await consumeLoginAttempt({
+      const result = await consume({
         email: email.toLowerCase(),
         ipAddress: "192.0.2.101",
       });
 
       expect(result.allowed).toBe(true);
 
-      const blocked = await consumeLoginAttempt({
+      const blocked = await consume({
         email: `  ${email.toUpperCase()}  `,
         ipAddress: "192.0.2.102",
       });
 
       expect(blocked.allowed).toBe(true);
 
-      const finalAttempt = await consumeLoginAttempt({
+      const finalAttempt = await consume({
         email,
         ipAddress: "192.0.2.103",
       });
 
       expect(finalAttempt.allowed).toBe(true);
 
-      const blockedAttempt = await consumeLoginAttempt({
+      const blockedAttempt = await consume({
         email,
         ipAddress: "192.0.2.104",
       });
 
       expect(blockedAttempt.allowed).toBe(true);
 
-      const sixthAttempt = await consumeLoginAttempt({
+      const sixthAttempt = await consume({
         email,
         ipAddress: "192.0.2.105",
       });
@@ -129,7 +164,7 @@ describe("Login throttle service integration tests", () => {
 
     it("should reset the account counter", async () => {
       for (let attempt = 0; attempt < 5; attempt += 1) {
-        await consumeLoginAttempt({
+        await consume({
           email,
           ipAddress: `192.0.2.${attempt + 110}`,
         });
@@ -137,7 +172,7 @@ describe("Login throttle service integration tests", () => {
 
       await resetAccountThrottle(email);
 
-      const result = await consumeLoginAttempt({
+      const result = await consume({
         email,
         ipAddress: "192.0.2.120",
       });
@@ -150,7 +185,7 @@ describe("Login throttle service integration tests", () => {
     it("should block the twenty-first attempt from the same IP", async () => {
       const results = await Promise.all(
         Array.from({ length: 21 }, (_, index) =>
-          consumeLoginAttempt({
+          consume({
             email: `different-${testId}-${index}@example.com`,
             ipAddress,
           }),
@@ -164,7 +199,7 @@ describe("Login throttle service integration tests", () => {
 
     it("should reset the IP counter", async () => {
       for (let attempt = 0; attempt < 20; attempt += 1) {
-        await consumeLoginAttempt({
+        await consume({
           email: `reset-${testId}-${attempt}@example.com`,
           ipAddress,
         });
@@ -172,7 +207,7 @@ describe("Login throttle service integration tests", () => {
 
       await resetIpThrottle(ipAddress);
 
-      const result = await consumeLoginAttempt({
+      const result = await consume({
         email: `reset-final-${testId}@example.com`,
         ipAddress,
       });
@@ -184,13 +219,13 @@ describe("Login throttle service integration tests", () => {
   describe("Counter independence", () => {
     it("should maintain independent counters for different accounts", async () => {
       for (let attempt = 0; attempt < 5; attempt += 1) {
-        await consumeLoginAttempt({
+        await consume({
           email,
           ipAddress: `192.0.2.${attempt + 130}`,
         });
       }
 
-      const result = await consumeLoginAttempt({
+      const result = await consume({
         email: `different-${testId}@example.com`,
         ipAddress: "192.0.2.140",
       });
@@ -203,13 +238,13 @@ describe("Login throttle service integration tests", () => {
       const secondIp = "192.0.2.151";
 
       for (let attempt = 0; attempt < 5; attempt += 1) {
-        await consumeLoginAttempt({
+        await consume({
           email,
           ipAddress: firstIp,
         });
       }
 
-      const result = await consumeLoginAttempt({
+      const result = await consume({
         email: `different-${testId}@example.com`,
         ipAddress: secondIp,
       });
@@ -224,7 +259,7 @@ describe("Login throttle service integration tests", () => {
 
       const results = await Promise.all(
         Array.from({ length: 10 }, (_, index) =>
-          consumeLoginAttempt({
+          consume({
             email: concurrentEmail,
             ipAddress: `192.0.2.${160 + index}`,
           }),
@@ -242,7 +277,7 @@ describe("Login throttle service integration tests", () => {
 
       const results = await Promise.all(
         Array.from({ length: 25 }, (_, index) =>
-          consumeLoginAttempt({
+          consume({
             email: `concurrent-ip-${testId}-${index}@example.com`,
             ipAddress: concurrentIp,
           }),
