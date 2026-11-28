@@ -23,7 +23,8 @@
     "argon2": "^0.45.2",
     "express-rate-limit": "^8.7.5",
     "jose": "^6.2.18",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "resend": "^6.41.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

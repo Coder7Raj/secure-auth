@@ -51,6 +51,12 @@ const envSchema = z
     COOKIE_SAME_SITE: z.enum(["strict", "lax", "none"]).default("lax"),
 
     COOKIE_DOMAIN: z.string().optional(),
+
+    RESEND_API_KEY: z.string().min(1, "RESEND_API_KEY is required"),
+
+    EMAIL_FROM: z.string().min(1, "EMAIL_FROM is required"),
+
+    EMAIL_VERIFICATION_URL: z.string().url(),
   })
   .superRefine((config, ctx) => {
     if (
@@ -80,6 +86,17 @@ const envSchema = z
         code: "custom",
         path: ["COOKIE_SAME_SITE"],
         message: "SameSite=None requires production HTTPS",
+      });
+    }
+
+    if (
+      config.NODE_ENV === "production" &&
+      new URL(config.EMAIL_VERIFICATION_URL).protocol !== "https:"
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["EMAIL_VERIFICATION_URL"],
+        message: "EMAIL_VERIFICATION_URL must use HTTPS in production",
       });
     }
   });
