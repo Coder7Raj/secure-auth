@@ -1,0 +1,80 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { sendMock } = vi.hoisted(() => ({
+  sendMock: vi.fn(),
+}));
+
+vi.mock("./email.client.js", () => ({
+  resend: {
+    emails: {
+      send: sendMock,
+    },
+  },
+}));
+
+import { sendVerificationEmail } from "./email.service.js";
+
+describe("Email service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("sends an email verification message", async () => {
+    sendMock.mockResolvedValue({
+      data: { id: "email_test_123" },
+      error: null,
+    });
+
+    const result = await sendVerificationEmail({
+      to: "user@example.com",
+      firstName: "Raj",
+      verificationUrl: "https://example.com/verify?token=test",
+    });
+
+    expect(result).toEqual({
+      messageId: "email_test_123",
+    });
+
+    expect(sendMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "user@example.com",
+        subject: "Verify your SecureAuth email address",
+        html: expect.stringContaining("Raj"),
+        text: expect.stringContaining("verify your email address"),
+      }),
+    );
+  });
+
+  it("throws a generic error when Resend returns an error", async () => {
+    sendMock.mockResolvedValue({
+      data: null,
+      error: { message: "Provider error with sensitive details" },
+    });
+
+    await expect(
+      sendVerificationEmail({
+        to: "user@example.com",
+        firstName: "Raj",
+        verificationUrl: "https://example.com/verify?token=test",
+      }),
+    ).rejects.toThrow("Failed to send verification email.");
+  });
+
+  it("does not expose untrusted HTML in the email template", async () => {
+    sendMock.mockResolvedValue({
+      data: { id: "email_test_123" },
+      error: null,
+    });
+
+    await sendVerificationEmail({
+      to: "user@example.com",
+      firstName: '<img src=x onerror="alert(1)">',
+      verificationUrl: "https://example.com/verify?token=test",
+    });
+
+    const emailPayload = sendMock.mock.calls[0][0];
+
+    expect(emailPayload.html).not.toContain('<img src=x onerror="alert(1)">');
+    expect(emailPayload.html).toContain("&lt;img");
+  });
+});
