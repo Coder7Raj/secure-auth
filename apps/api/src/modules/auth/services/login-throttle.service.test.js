@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   afterAll,
   afterEach,
@@ -88,6 +88,43 @@ describe("Login throttle service integration tests", () => {
     // Reset only this test suite's specific keys.
     await resetAccountThrottle(email);
     await resetIpThrottle(ipAddress);
+  });
+
+  it("should reset an expired account counter", async () => {
+    // Create the first attempt.
+    await consume({
+      email,
+      ipAddress: "192.0.2.220",
+    });
+
+    const accountKey = `account:${createHash("sha256")
+      .update(email.trim().toLowerCase())
+      .digest("hex")}`;
+
+    // Force the counter to expire.
+    await prisma.loginThrottle.update({
+      where: { key: accountKey },
+      data: {
+        expiresAt: new Date(Date.now() - 1000),
+      },
+    });
+
+    // The next attempt should start a fresh window.
+    const result = await consume({
+      email,
+      ipAddress: "192.0.2.221",
+    });
+
+    expect(result.allowed).toBe(true);
+
+    const counter = await prisma.loginThrottle.findUnique({
+      where: { key: accountKey },
+      select: {
+        attempts: true,
+      },
+    });
+
+    expect(counter.attempts).toBe(1);
   });
 
   describe("Account throttling", () => {
@@ -213,6 +250,36 @@ describe("Login throttle service integration tests", () => {
       });
 
       expect(result.allowed).toBe(true);
+    });
+
+    it("should reset an expired IP counter", async () => {
+      const testIp = "192.0.2.222";
+
+      await consume({
+        email: "expired-ip@example.com",
+        ipAddress: testIp,
+      });
+
+      const ipKey = `ip:${createHash("sha256").update(testIp).digest("hex")}`;
+
+      await prisma.loginThrottle.update({
+        where: { key: ipKey },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+
+      const result = await consume({
+        email: "another-account@example.com",
+        ipAddress: testIp,
+      });
+
+      expect(result.allowed).toBe(true);
+
+      const counter = await prisma.loginThrottle.findUnique({
+        where: { key: ipKey },
+        select: { attempts: true },
+      });
+
+      expect(counter.attempts).toBe(1);
     });
   });
 
