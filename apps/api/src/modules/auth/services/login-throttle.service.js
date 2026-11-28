@@ -68,12 +68,21 @@ export async function consumeLoginAttempt({ email, ipAddress }) {
     const account = await incrementCounter(tx, accountKey);
     const ip = await incrementCounter(tx, ipKey);
 
-    return {
-      allowed: account.attempts <= LIMITS.account && ip.attempts <= LIMITS.ip,
+    const blockedUntil = [];
 
-      retryAt: new Date(
-        Math.max(account.expiresAt.getTime(), ip.expiresAt.getTime()),
-      ),
+    if (account.attempts > LIMITS.account) {
+      blockedUntil.push(account.expiresAt.getTime());
+    }
+
+    if (ip.attempts > LIMITS.ip) {
+      blockedUntil.push(ip.expiresAt.getTime());
+    }
+
+    const allowed = blockedUntil.length === 0;
+
+    return {
+      allowed,
+      retryAt: allowed ? null : new Date(Math.max(...blockedUntil)),
     };
   });
 }
