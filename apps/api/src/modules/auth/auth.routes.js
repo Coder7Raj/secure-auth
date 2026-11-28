@@ -14,13 +14,22 @@ import {
   revokeSessionController,
 } from "../session/session.controller.js";
 
+import {
+  loginRateLimiter,
+  refreshRateLimiter,
+  registerRateLimiter,
+} from "../../common/middleware/rate-limiters.js";
+
 const authRouter = Router();
 
-authRouter.post("/register", registerController);
-authRouter.post("/login", loginController);
-authRouter.post("/refresh", refreshController);
+authRouter.post("/register", registerRateLimiter, registerController);
+
+authRouter.post("/login", loginRateLimiter, loginController);
+
+authRouter.post("/refresh", refreshRateLimiter, refreshController);
 
 authRouter.get("/me", requireAuth, getCurrentUserController);
+
 authRouter.post("/logout", requireAuth, logoutController);
 
 // Session management
