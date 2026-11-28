@@ -1,12 +1,14 @@
 import argon2 from "argon2";
 
 import { AppError } from "../../../common/errors/app-error.js";
+import { env } from "../../../config/env.js";
 import { prisma } from "../../../lib/prisma.js";
+import { sendVerificationEmail } from "../../../modules/email/email.service.js";
+import { createEmailVerificationToken } from "./email-verification.service.js";
 
 export async function registerUser(input) {
   const { email, password, firstName, lastName } = input;
 
-  // Hash the password before storing it.
   const passwordHash = await argon2.hash(password, {
     type: argon2.argon2id,
     memoryCost: 65536,
@@ -14,29 +16,40 @@ export async function registerUser(input) {
     parallelism: 1,
   });
 
+  let user;
+  let verificationToken;
+
   try {
-    const user = await prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        firstName,
-        lastName,
-      },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        status: true,
-        emailVerifiedAt: true,
-        createdAt: true,
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      const createdUser = await tx.user.create({
+        data: {
+          email,
+          passwordHash,
+          firstName,
+          lastName,
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          status: true,
+          emailVerifiedAt: true,
+          createdAt: true,
+        },
+      });
+
+      const token = await createEmailVerificationToken(createdUser.id, tx);
+
+      return {
+        user: createdUser,
+        verificationToken: token.token,
+      };
     });
 
-    return user;
+    user = result.user;
+    verificationToken = result.verificationToken;
   } catch (error) {
-    // Handle duplicate email at the database constraint level.
-    // This also handles concurrent registration attempts safely.
     if (error?.code === "P2002") {
       const target = error.meta?.target;
 
@@ -51,4 +64,16 @@ export async function registerUser(input) {
 
     throw error;
   }
+
+  const verificationUrl = new URL("/verify-email", env.CLIENT_URL);
+
+  verificationUrl.searchParams.set("token", verificationToken);
+
+  await sendVerificationEmail({
+    to: user.email,
+    firstName: user.firstName,
+    verificationUrl: verificationUrl.toString(),
+  });
+
+  return user;
 }
