@@ -53,6 +53,7 @@ describe("POST /api/v1/auth/register", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/register")
+      .set("Origin", "http://localhost:5173")
       .send(input);
 
     expect(response.status).toBe(201);
@@ -71,7 +72,11 @@ describe("POST /api/v1/auth/register", () => {
   it("should persist a valid Argon2id password hash", async () => {
     const input = createInput();
 
-    await request(app).post("/api/v1/auth/register").send(input).expect(201);
+    await request(app)
+      .post("/api/v1/auth/register")
+      .set("Origin", "http://localhost:5173")
+      .send(input)
+      .expect(201);
 
     const storedUser = await prisma.user.findUniqueOrThrow({
       where: { email: input.email },
@@ -87,10 +92,15 @@ describe("POST /api/v1/auth/register", () => {
   it("should reject duplicate email addresses", async () => {
     const input = createInput();
 
-    await request(app).post("/api/v1/auth/register").send(input).expect(201);
+    await request(app)
+      .post("/api/v1/auth/register")
+      .set("Origin", "http://localhost:5173")
+      .send(input)
+      .expect(201);
 
     const response = await request(app)
       .post("/api/v1/auth/register")
+      .set("Origin", "http://localhost:5173")
       .send(input)
       .expect(409);
 
@@ -103,6 +113,7 @@ describe("POST /api/v1/auth/register", () => {
   it("should reject invalid email addresses", async () => {
     const response = await request(app)
       .post("/api/v1/auth/register")
+      .set("Origin", "http://localhost:5173")
       .send(createInput({ email: "invalid-email" }))
       .expect(400);
 
@@ -112,6 +123,7 @@ describe("POST /api/v1/auth/register", () => {
   it("should reject short passwords", async () => {
     const response = await request(app)
       .post("/api/v1/auth/register")
+      .set("Origin", "http://localhost:5173")
       .send(createInput({ password: "short" }))
       .expect(400);
 
@@ -123,6 +135,7 @@ describe("POST /api/v1/auth/register", () => {
 
     await request(app)
       .post("/api/v1/auth/register")
+      .set("Origin", "http://localhost:5173")
       .send({
         ...input,
         role: "ADMIN",
@@ -139,6 +152,7 @@ describe("POST /api/v1/auth/register", () => {
   it("should reject requests with missing required fields", async () => {
     await request(app)
       .post("/api/v1/auth/register")
+      .set("Origin", "http://localhost:5173")
       .send({
         email: "missing-password@example.com",
       })

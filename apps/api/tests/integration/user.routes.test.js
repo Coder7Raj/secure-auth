@@ -45,7 +45,10 @@ describe("GET /api/v1/users/me", () => {
   });
 
   it("should return the authenticated user's ID", async () => {
-    const response = await request(app).get("/api/v1/users/me").expect(200);
+    const response = await request(app)
+      .get("/api/v1/users/me")
+      .set("Origin", "http://localhost:5173")
+      .expect(200);
 
     expect(response.body).toEqual({
       success: true,
@@ -58,7 +61,10 @@ describe("GET /api/v1/users/me", () => {
   it("should require the correct permission", async () => {
     expect(mocks.requirePermission).toHaveBeenCalledWith("profile:read:self");
 
-    await request(app).get("/api/v1/users/me").expect(200);
+    await request(app)
+      .get("/api/v1/users/me")
+      .set("Origin", "http://localhost:5173")
+      .expect(200);
   });
 
   it("should reject unauthenticated requests", async () => {
@@ -70,7 +76,10 @@ describe("GET /api/v1/users/me", () => {
       });
     });
 
-    const response = await request(app).get("/api/v1/users/me").expect(401);
+    const response = await request(app)
+      .get("/api/v1/users/me")
+      .set("Origin", "http://localhost:5173")
+      .expect(401);
 
     expect(response.body.success).toBe(false);
   });
@@ -90,7 +99,10 @@ describe("GET /api/v1/users/me", () => {
     // Rebuild the route with the rejecting middleware.
     await loadApp();
 
-    const response = await request(app).get("/api/v1/users/me").expect(403);
+    const response = await request(app)
+      .get("/api/v1/users/me")
+      .set("Origin", "http://localhost:5173")
+      .expect(403);
 
     expect(response.body.success).toBe(false);
   });

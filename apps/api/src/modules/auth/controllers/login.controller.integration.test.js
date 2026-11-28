@@ -70,6 +70,7 @@ describe("POST /api/v1/auth/login", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .set("User-Agent", "SecureAuth Integration Test")
       .send({
         email: user.email,
@@ -162,6 +163,7 @@ describe("POST /api/v1/auth/login", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .send({
         email: user.email,
         password: "WrongPassword123!",
@@ -189,6 +191,7 @@ describe("POST /api/v1/auth/login", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .send({
         email,
         password: PASSWORD,
@@ -214,6 +217,7 @@ describe("POST /api/v1/auth/login", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .send({
         email: user.email,
         password: PASSWORD,
@@ -232,6 +236,7 @@ describe("POST /api/v1/auth/login", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .send({
         email: user.email,
         password: PASSWORD,
@@ -250,6 +255,7 @@ describe("POST /api/v1/auth/login", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .send({
         email: `  ${user.email.toUpperCase()}  `,
         password: PASSWORD,
@@ -262,6 +268,7 @@ describe("POST /api/v1/auth/login", () => {
   it("should reject invalid request payloads", async () => {
     await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .send({
         email: "invalid-email",
         password: PASSWORD,
@@ -272,6 +279,7 @@ describe("POST /api/v1/auth/login", () => {
   it("should reject attempts to inject additional fields", async () => {
     await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .send({
         email: "user@example.com",
         password: PASSWORD,

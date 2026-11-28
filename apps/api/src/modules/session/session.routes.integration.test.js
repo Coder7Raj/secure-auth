@@ -67,6 +67,7 @@ describe("Session Management API", () => {
   async function loginUser(user) {
     const response = await request(app)
       .post("/api/v1/auth/login")
+      .set("Origin", "http://localhost:5173")
       .set("User-Agent", "Session Management Integration Test")
       .send({
         email: user.email,
@@ -110,6 +111,7 @@ describe("Session Management API", () => {
 
       const response = await request(app)
         .get("/api/v1/auth/sessions")
+        .set("Origin", "http://localhost:5173")
         .set("Cookie", accessCookie)
         .expect(200);
 
@@ -136,6 +138,7 @@ describe("Session Management API", () => {
     it("should reject unauthenticated requests", async () => {
       const response = await request(app)
         .get("/api/v1/auth/sessions")
+        .set("Origin", "http://localhost:5173")
         .expect(401);
 
       expect(response.body.success).toBe(false);
@@ -151,6 +154,7 @@ describe("Session Management API", () => {
 
       const response = await request(app)
         .delete(`/api/v1/auth/sessions/${targetSession.id}`)
+        .set("Origin", "http://localhost:5173")
         .set("Cookie", accessCookie)
         .expect(200);
 
@@ -190,6 +194,7 @@ describe("Session Management API", () => {
 
       const response = await request(app)
         .delete(`/api/v1/auth/sessions/${secondUserSession.id}`)
+        .set("Origin", "http://localhost:5173")
         .set("Cookie", accessCookie)
         .expect(404);
 
@@ -211,6 +216,7 @@ describe("Session Management API", () => {
 
       const response = await request(app)
         .delete("/api/v1/auth/sessions/not-a-uuid")
+        .set("Origin", "http://localhost:5173")
         .set("Cookie", accessCookie)
         .expect(400);
 
@@ -224,6 +230,7 @@ describe("Session Management API", () => {
 
       const response = await request(app)
         .delete(`/api/v1/auth/sessions/${session.id}`)
+        .set("Origin", "http://localhost:5173")
         .set("Cookie", accessCookie)
         .expect(200);
 
@@ -262,6 +269,7 @@ describe("Session Management API", () => {
     it("should reject unauthenticated requests", async () => {
       const response = await request(app)
         .delete(`/api/v1/auth/sessions/${randomUUID()}`)
+        .set("Origin", "http://localhost:5173")
         .expect(401);
 
       expect(response.body.success).toBe(false);
@@ -278,6 +286,7 @@ describe("Session Management API", () => {
 
       const response = await request(app)
         .delete("/api/v1/auth/sessions/others")
+        .set("Origin", "http://localhost:5173")
         .set("Cookie", accessCookie)
         .expect(200);
 
@@ -315,6 +324,7 @@ describe("Session Management API", () => {
       // The current session must remain usable.
       await request(app)
         .get("/api/v1/auth/sessions")
+        .set("Origin", "http://localhost:5173")
         .set("Cookie", accessCookie)
         .expect(200);
 
@@ -340,6 +350,7 @@ describe("Session Management API", () => {
 
       const response = await request(app)
         .delete("/api/v1/auth/sessions/others")
+        .set("Origin", "http://localhost:5173")
         .set("Cookie", accessCookie)
         .expect(200);
 
@@ -357,6 +368,7 @@ describe("Session Management API", () => {
     it("should reject unauthenticated requests", async () => {
       const response = await request(app)
         .delete("/api/v1/auth/sessions/others")
+        .set("Origin", "http://localhost:5173")
         .expect(401);
 
       expect(response.body.success).toBe(false);

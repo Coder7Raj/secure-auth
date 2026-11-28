@@ -11,6 +11,7 @@ import {
   errorHandler,
   notFoundHandler,
 } from "./common/middleware/error-handler.js";
+import { requireSameOrigin } from "./common/middleware/require-same-origin.js";
 
 const app = express();
 
@@ -69,6 +70,9 @@ app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: false, limit: "10kb" }));
 
 app.use(cookieParser());
+
+// CSRF protection for state-changing API requests.
+app.use("/api/v1", requireSameOrigin);
 
 app.use("/api/v1", apiRoutes);
 
