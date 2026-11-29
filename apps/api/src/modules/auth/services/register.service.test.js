@@ -1,8 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// Mock email delivery so integration tests don't call Resend.
+vi.mock("../../email/email.service.js", () => ({
+  sendVerificationEmail: vi.fn().mockResolvedValue({
+    messageId: "email_test_123",
+  }),
+}));
 
-const { hash, create } = vi.hoisted(() => ({
+const { hash, create, updateManyToken, createToken } = vi.hoisted(() => ({
   hash: vi.fn(),
   create: vi.fn(),
+  updateManyToken: vi.fn(),
+  createToken: vi.fn(),
 }));
 
 vi.mock("argon2", () => ({
@@ -14,9 +22,17 @@ vi.mock("argon2", () => ({
 
 vi.mock("../../../lib/prisma.js", () => ({
   prisma: {
-    user: {
-      create,
-    },
+    $transaction: vi.fn(async (callback) =>
+      callback({
+        user: {
+          create,
+        },
+        emailVerificationToken: {
+          updateMany: updateManyToken,
+          create: createToken,
+        },
+      }),
+    ),
   },
 }));
 
@@ -48,6 +64,8 @@ describe("Registration service", () => {
 
     hash.mockResolvedValue(passwordHash);
     create.mockResolvedValue(createdUser);
+    updateManyToken.mockResolvedValue({ count: 0 });
+    createToken.mockResolvedValue({ id: "verification-token-id" });
   });
 
   it("should successfully register a user", async () => {
@@ -158,3 +176,4 @@ describe("Registration service", () => {
     });
   });
 });
+

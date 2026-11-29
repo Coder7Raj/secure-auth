@@ -18,19 +18,40 @@ function sanitizeText(value = "") {
     .trim();
 }
 
+function validateVerificationUrl(verificationUrl) {
+  let parsedUrl;
+
+  try {
+    parsedUrl = new URL(verificationUrl);
+  } catch {
+    throw new Error("Invalid verification URL.");
+  }
+
+  const isLocalhost =
+    parsedUrl.hostname === "localhost" ||
+    parsedUrl.hostname === "127.0.0.1" ||
+    parsedUrl.hostname === "[::1]";
+
+  const isSecure = parsedUrl.protocol === "https:";
+  const isLocalDevelopment =
+    process.env.NODE_ENV !== "production" &&
+    isLocalhost &&
+    parsedUrl.protocol === "http:";
+
+  if (!isSecure && !isLocalDevelopment) {
+    throw new Error("Invalid verification URL.");
+  }
+
+  return parsedUrl.toString();
+}
+
 export function createEmailVerificationTemplate({
   firstName,
   verificationUrl,
 }) {
   const safeFirstName = sanitizeText(firstName || "there");
 
-  const parsedUrl = new URL(verificationUrl);
-
-  if (parsedUrl.protocol !== "https:") {
-    throw new Error("Invalid verification URL.");
-  }
-
-  const safeUrl = parsedUrl.toString();
+  const safeUrl = validateVerificationUrl(verificationUrl);
 
   const html = `
     <!DOCTYPE html>

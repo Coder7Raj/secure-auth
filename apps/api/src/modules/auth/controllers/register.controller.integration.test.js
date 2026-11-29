@@ -1,7 +1,14 @@
 import argon2 from "argon2";
 import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Keep route integration tests independent from the external email provider.
+vi.mock("../../email/email.service.js", () => ({
+  sendVerificationEmail: vi.fn().mockResolvedValue({
+    messageId: "email_test_123",
+  }),
+}));
 
 // Protect the dedicated integration-test database.
 const databaseUrl = new URL(process.env.DATABASE_URL ?? "http://invalid");
@@ -159,3 +166,4 @@ describe("POST /api/v1/auth/register", () => {
       .expect(400);
   });
 });
+

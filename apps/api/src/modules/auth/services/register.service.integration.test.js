@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+// Mock email delivery so integration tests don't call Resend.
+vi.mock("../../email/email.service.js", () => ({
+  sendVerificationEmail: vi.fn().mockResolvedValue({
+    messageId: "email_test_123",
+  }),
+}));
 
 const databaseUrl = new URL(process.env.DATABASE_URL ?? "");
 
