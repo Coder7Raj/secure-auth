@@ -83,3 +83,11 @@ export const verifyEmailRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 10,
 });
+
+/**
+ * Verification email resend: all attempts consume the allowance.
+ */
+export const resendVerificationRateLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 3,
+});

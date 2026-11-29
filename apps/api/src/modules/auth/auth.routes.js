@@ -1,26 +1,23 @@
 import { Router } from "express";
-
+import {
+  loginRateLimiter,
+  refreshRateLimiter,
+  registerRateLimiter,
+  resendVerificationRateLimiter,
+  verifyEmailRateLimiter,
+} from "../../common/middleware/rate-limiters.js";
 import { requireAuth } from "../../common/middleware/require-auth.js";
 import { getCurrentUserController } from "../auth/controllers/get-current-user.controller.js";
-
-import { loginController } from "./controllers/login.controller.js";
-import { logoutController } from "./controllers/logout.controller.js";
-import { refreshController } from "./controllers/refresh.controller.js";
-import { registerController } from "./controllers/register.controller.js";
-
 import {
   listSessionsController,
   revokeOtherSessionsController,
   revokeSessionController,
 } from "../session/session.controller.js";
-
-import {
-  loginRateLimiter,
-  refreshRateLimiter,
-  registerRateLimiter,
-  verifyEmailRateLimiter,
-} from "../../common/middleware/rate-limiters.js";
-
+import { loginController } from "./controllers/login.controller.js";
+import { logoutController } from "./controllers/logout.controller.js";
+import { refreshController } from "./controllers/refresh.controller.js";
+import { registerController } from "./controllers/register.controller.js";
+import { resendVerificationController } from "./controllers/resend-verification.controller.js";
 import { verifyEmailController } from "./controllers/verify-email.controller.js";
 
 const authRouter = Router();
@@ -28,6 +25,12 @@ const authRouter = Router();
 authRouter.post("/register", registerRateLimiter, registerController);
 
 authRouter.post("/verify-email", verifyEmailRateLimiter, verifyEmailController);
+
+authRouter.post(
+  "/resend-verification",
+  resendVerificationRateLimiter,
+  resendVerificationController,
+);
 
 authRouter.post("/login", loginRateLimiter, loginController);
 
