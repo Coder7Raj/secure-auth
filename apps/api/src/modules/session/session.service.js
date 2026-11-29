@@ -267,72 +267,73 @@ export async function revokeOtherSessions(input) {
 }
 
 /**
- * Revoke all active sessions belonging to a user.
+ * Revoke all sessions and associated refresh tokens
+ * using an existing Prisma transaction.
  *
- * All associated refresh tokens are revoked atomically.
+ * This function does not create its own transaction.
  */
-export async function revokeAllSessions(input) {
+export async function revokeAllSessionsInTransaction(tx, input) {
   const validatedInput = revokeAllSessionsInputSchema.parse(input);
-
   const now = new Date();
 
-  return prisma.$transaction(async (tx) => {
-    const activeSessions = await tx.session.findMany({
-      where: {
-        userId: validatedInput.userId,
-        revokedAt: null,
-        expiresAt: {
-          gt: now,
-        },
-      },
-      select: {
-        id: true,
-      },
-    });
+  const sessions = await tx.session.findMany({
+    where: {
+      userId: validatedInput.userId,
+      revokedAt: null,
+    },
+    select: {
+      id: true,
+    },
+  });
 
-    if (activeSessions.length === 0) {
-      return {
-        success: true,
-        revokedCount: 0,
-      };
-    }
-
-    const sessionIds = activeSessions.map((session) => session.id);
-
-    const revokedSessions = await tx.session.updateMany({
-      where: {
-        id: {
-          in: sessionIds,
-        },
-        userId: validatedInput.userId,
-        revokedAt: null,
-        expiresAt: {
-          gt: now,
-        },
-      },
-      data: {
-        revokedAt: now,
-        revokeReason: validatedInput.revokeReason,
-      },
-    });
-
-    await tx.refreshToken.updateMany({
-      where: {
-        sessionId: {
-          in: sessionIds,
-        },
-        revokedAt: null,
-      },
-      data: {
-        revokedAt: now,
-      },
-    });
-
+  if (sessions.length === 0) {
     return {
       success: true,
-      revokedCount: revokedSessions.count,
+      revokedCount: 0,
     };
+  }
+
+  const sessionIds = sessions.map((session) => session.id);
+
+  const revokedSessions = await tx.session.updateMany({
+    where: {
+      id: {
+        in: sessionIds,
+      },
+      userId: validatedInput.userId,
+      revokedAt: null,
+    },
+    data: {
+      revokedAt: now,
+      revokeReason: validatedInput.revokeReason,
+    },
   });
+
+  await tx.refreshToken.updateMany({
+    where: {
+      sessionId: {
+        in: sessionIds,
+      },
+      revokedAt: null,
+    },
+    data: {
+      revokedAt: now,
+    },
+  });
+
+  return {
+    success: true,
+    revokedCount: revokedSessions.count,
+  };
+}
+
+/**
+ * Revoke all sessions belonging to a user.
+ *
+ * Public wrapper that creates its own transaction.
+ */
+export async function revokeAllSessions(input) {
+  return prisma.$transaction((tx) => revokeAllSessionsInTransaction(tx, input));
 }
 
 /**
