@@ -44,7 +44,7 @@ export async function createEmailVerificationToken(userId, db = prisma) {
 }
 
 export async function verifyEmailToken(token) {
-  if (typeof token !== "string" || token.length !== 43) {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new Error("Invalid or expired verification token.");
   }
 

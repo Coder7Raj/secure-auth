@@ -14,7 +14,7 @@ function escapeHtml(value = "") {
 
 function sanitizeText(value = "") {
   return String(value)
-    .replace(/[\r\n\t]/g, " ")
+    .replace(/\p{Cc}/gu, " ")
     .trim();
 }
 
