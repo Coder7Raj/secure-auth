@@ -18,11 +18,16 @@ import {
   loginRateLimiter,
   refreshRateLimiter,
   registerRateLimiter,
+  verifyEmailRateLimiter,
 } from "../../common/middleware/rate-limiters.js";
+
+import { verifyEmailController } from "./controllers/verify-email.controller.js";
 
 const authRouter = Router();
 
 authRouter.post("/register", registerRateLimiter, registerController);
+
+authRouter.post("/verify-email", verifyEmailRateLimiter, verifyEmailController);
 
 authRouter.post("/login", loginRateLimiter, loginController);
 

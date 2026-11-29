@@ -73,3 +73,13 @@ export const refreshRateLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   limit: 30,
 });
+
+/**
+ * Email verification: all attempts consume the allowance.
+ *
+ * A dedicated limiter reduces automated token-guessing attempts.
+ */
+export const verifyEmailRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+});
