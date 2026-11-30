@@ -91,3 +91,11 @@ export const resendVerificationRateLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
   limit: 3,
 });
+
+/**
+ * Forgot password: limit automated reset requests.
+ */
+export const forgotPasswordRateLimiter = createRateLimiter({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+});

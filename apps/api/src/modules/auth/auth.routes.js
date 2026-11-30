@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  forgotPasswordRateLimiter,
   loginRateLimiter,
   refreshRateLimiter,
   registerRateLimiter,
@@ -13,6 +14,7 @@ import {
   revokeOtherSessionsController,
   revokeSessionController,
 } from "../session/session.controller.js";
+import { forgotPasswordController } from "./controllers/forgot-password.controller.js";
 import { loginController } from "./controllers/login.controller.js";
 import { logoutController } from "./controllers/logout.controller.js";
 import { refreshController } from "./controllers/refresh.controller.js";
@@ -37,6 +39,12 @@ authRouter.post("/login", loginRateLimiter, loginController);
 authRouter.post("/refresh", refreshRateLimiter, refreshController);
 
 authRouter.get("/me", requireAuth, getCurrentUserController);
+
+authRouter.post(
+  "/forgot-password",
+  forgotPasswordRateLimiter,
+  forgotPasswordController,
+);
 
 authRouter.post("/logout", requireAuth, logoutController);
 
