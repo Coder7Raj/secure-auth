@@ -38,7 +38,7 @@ const revokeOtherSessionsInputSchema = z.object({
 const revokeAllSessionsInputSchema = z.object({
   userId: z.string().uuid(),
   revokeReason: z
-    .enum(["USER_LOGOUT", "ADMIN_ACTION", "SECURITY_EVENT"])
+    .enum(["USER_LOGOUT", "ADMIN_ACTION", "SECURITY_EVENT", "PASSWORD_RESET"])
     .default("USER_LOGOUT"),
 });
 
