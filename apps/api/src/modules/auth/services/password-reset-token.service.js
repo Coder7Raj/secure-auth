@@ -49,7 +49,7 @@ export async function createPasswordResetToken(userId, db = prisma) {
 }
 
 export async function consumePasswordResetToken(token, db = prisma) {
-  if (typeof token !== "string" || token.length !== 43) {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new AppError("Invalid or expired password reset token.", 400);
   }
 

@@ -12,11 +12,11 @@ const databaseUrl = new URL(process.env.DATABASE_URL ?? "http://invalid");
 
 if (
   databaseUrl.hostname !== "localhost" ||
-  databaseUrl.port !== "5433" ||
+  databaseUrl.port !== "5540" ||
   databaseUrl.pathname !== "/secure_auth_test"
 ) {
   throw new Error(
-    "Integration tests require secure_auth_test on localhost:5433",
+    "Integration tests require secure_auth_test on localhost:5540",
   );
 }
 
