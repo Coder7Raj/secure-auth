@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { AppError } from "../../../common/errors/app-error.js";
 import { prisma } from "../../../lib/prisma.js";
-import { revokeOtherSessionsForPasswordChange } from "../../session/session.service.js";
+import { revokeOtherSessionsForPasswordChange } from "../../auth/session/session.service.js";
 import { hashPassword, verifyPassword } from "./password.service.js";
 
 const changePasswordInputSchema = z

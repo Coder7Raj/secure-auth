@@ -14,7 +14,7 @@ import {
   listSessionsController,
   revokeOtherSessionsController,
   revokeSessionController,
-} from "../session/session.controller.js";
+} from "../auth/session/session.controller.js";
 import { changePasswordController } from "./controllers/change-password.controller.js";
 import { forgotPasswordController } from "./controllers/forgot-password.controller.js";
 import { loginController } from "./controllers/login.controller.js";

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { hashRefreshToken } from "../../lib/refresh-token.js";
+import { hashRefreshToken } from "../../../lib/refresh-token.js";
 
 // Fail safely if the test database is not selected.
 const databaseUrl = process.env.DATABASE_URL
@@ -20,7 +20,7 @@ if (
 }
 
 // Import database-dependent modules only after the guard.
-const { prisma } = await import("../../lib/prisma.js");
+const { prisma } = await import("../../../lib/prisma.js");
 const {
   createSession,
   rotateRefreshToken,

@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   revokeSession: vi.fn(),
 }));
 
-vi.mock("../../session/session.service.js", () => ({
+vi.mock("../../auth/session/session.service.js", () => ({
   revokeSession: mocks.revokeSession,
 }));
 

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { AppError } from "../../../common/errors/app-error.js";
 import { prisma } from "../../../lib/prisma.js";
-import { revokeAllSessionsInTransaction } from "../../session/session.service.js";
+import { revokeAllSessionsInTransaction } from "../../auth/session/session.service.js";
 import { consumePasswordResetToken } from "./password-reset-token.service.js";
 import { hashPassword } from "./password.service.js";
 

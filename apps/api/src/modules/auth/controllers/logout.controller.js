@@ -4,7 +4,7 @@ import {
   REFRESH_COOKIE_CLEAR_OPTIONS,
 } from "../../../config/cookies.js";
 
-import { revokeSession } from "../../session/session.service.js";
+import { revokeSession } from "../../auth/session/session.service.js";
 
 /**
  * Handle authenticated user logout.

@@ -1,6 +1,6 @@
 import { AppError } from "../../../common/errors/app-error.js";
 import { prisma } from "../../../lib/prisma.js";
-import { createSession } from "../../session/session.service.js";
+import { createSession } from "../../auth/session/session.service.js";
 
 import {
   consumeLoginAttempt,

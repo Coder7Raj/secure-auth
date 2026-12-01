@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
-import { env } from "../../config/env.js";
-import { prisma } from "../../lib/prisma.js";
+import { env } from "../../../config/env.js";
+import { prisma } from "../../../lib/prisma.js";
 import {
   generateRefreshToken,
   hashRefreshToken,
-} from "../../lib/refresh-token.js";
+} from "../../../lib/refresh-token.js";
 
-import { AppError } from "../../common/errors/app-error.js";
+import { AppError } from "../../../common/errors/app-error.js";
 
 const sessionInputSchema = z.object({
   userId: z.string().uuid(),

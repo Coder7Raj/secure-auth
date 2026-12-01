@@ -14,12 +14,12 @@ vi.mock("./password.service.js", () => ({
   verifyPassword: vi.fn(),
 }));
 
-vi.mock("../../session/session.service.js", () => ({
+vi.mock("../../auth/session/session.service.js", () => ({
   revokeOtherSessionsForPasswordChange: vi.fn(),
 }));
 
 import { prisma } from "../../../lib/prisma.js";
-import { revokeOtherSessionsForPasswordChange } from "../../session/session.service.js";
+import { revokeOtherSessionsForPasswordChange } from "../../auth/session/session.service.js";
 import { changePassword } from "./change-password.service.js";
 import { hashPassword, verifyPassword } from "./password.service.js";
 

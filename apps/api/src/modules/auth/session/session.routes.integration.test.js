@@ -19,9 +19,9 @@ if (
 }
 
 // Import database-dependent modules after the guard.
-const { default: app } = await import("../../app.js");
-const { prisma } = await import("../../lib/prisma.js");
-const { hashPassword } = await import("../auth/services/password.service.js");
+const { default: app } = await import("../../../app.js");
+const { prisma } = await import("../../../lib/prisma.js");
+const { hashPassword } = await import("../services/password.service.js");
 const { createSession } = await import("./session.service.js");
 
 const EMAIL_PREFIX = "session-routes-http-test-";

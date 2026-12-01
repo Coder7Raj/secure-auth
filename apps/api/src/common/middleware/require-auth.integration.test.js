@@ -18,7 +18,7 @@ if (
 const { prisma } = await import("../../lib/prisma.js");
 const { signAccessToken } = await import("../../lib/jwt.js");
 const { createSession } =
-  await import("../../modules/session/session.service.js");
+  await import("../../modules/auth/session/session.service.js");
 const { COOKIE_NAMES } = await import("../../config/cookies.js");
 const { requireAuth } = await import("./require-auth.js");
 

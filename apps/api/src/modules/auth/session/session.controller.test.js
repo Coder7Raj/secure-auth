@@ -18,7 +18,7 @@ import {
   ACCESS_COOKIE_CLEAR_OPTIONS,
   COOKIE_NAMES,
   REFRESH_COOKIE_CLEAR_OPTIONS,
-} from "../../config/cookies.js";
+} from "../../../config/cookies.js";
 
 import {
   listSessionsController,

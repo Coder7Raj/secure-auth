@@ -24,7 +24,7 @@ const { createPasswordResetToken } =
 
 const { resetPassword } = await import("./password-reset.service.js");
 
-const { createSession } = await import("../../session/session.service.js");
+const { createSession } = await import("../../auth/session/session.service.js");
 
 const INITIAL_PASSWORD = "InitialPassword123!";
 const NEW_PASSWORD = "NewSecurePassword456!";

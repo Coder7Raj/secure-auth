@@ -7,7 +7,7 @@ import {
   REFRESH_COOKIE_OPTIONS,
 } from "../../../config/cookies.js";
 import { signAccessToken } from "../../../lib/jwt.js";
-import { rotateRefreshToken } from "../../session/session.service.js";
+import { rotateRefreshToken } from "../../auth/session/session.service.js";
 
 const EXPECTED_REFRESH_FAILURES = new Set([
   "Invalid refresh token",

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   signAccessToken: vi.fn(),
 }));
 
-vi.mock("../../session/session.service.js", () => ({
+vi.mock("../../auth/session/session.service.js", () => ({
   rotateRefreshToken: mocks.rotateRefreshToken,
 }));
 

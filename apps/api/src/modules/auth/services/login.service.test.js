@@ -32,7 +32,7 @@ vi.mock("../../../lib/prisma.js", () => ({
   },
 }));
 
-vi.mock("../../session/session.service.js", () => ({
+vi.mock("../../auth/session/session.service.js", () => ({
   createSession: mocks.createSession,
 }));
 
