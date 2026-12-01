@@ -5,6 +5,7 @@ import {
   refreshRateLimiter,
   registerRateLimiter,
   resendVerificationRateLimiter,
+  resetPasswordRateLimiter,
   verifyEmailRateLimiter,
 } from "../../common/middleware/rate-limiters.js";
 import { requireAuth } from "../../common/middleware/require-auth.js";
@@ -20,6 +21,7 @@ import { logoutController } from "./controllers/logout.controller.js";
 import { refreshController } from "./controllers/refresh.controller.js";
 import { registerController } from "./controllers/register.controller.js";
 import { resendVerificationController } from "./controllers/resend-verification.controller.js";
+import { resetPasswordController } from "./controllers/reset-password.controller.js";
 import { verifyEmailController } from "./controllers/verify-email.controller.js";
 
 const authRouter = Router();
@@ -44,6 +46,12 @@ authRouter.post(
   "/forgot-password",
   forgotPasswordRateLimiter,
   forgotPasswordController,
+);
+
+authRouter.post(
+  "/reset-password",
+  resetPasswordRateLimiter,
+  resetPasswordController,
 );
 
 authRouter.post("/logout", requireAuth, logoutController);

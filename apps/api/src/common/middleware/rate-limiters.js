@@ -99,3 +99,11 @@ export const forgotPasswordRateLimiter = createRateLimiter({
   windowMs: 60 * 60 * 1000,
   limit: 5,
 });
+
+/**
+ * Password reset: limit attempts to redeem reset tokens.
+ */
+export const resetPasswordRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+});
