@@ -15,6 +15,7 @@ import {
   revokeOtherSessionsController,
   revokeSessionController,
 } from "../session/session.controller.js";
+import { changePasswordController } from "./controllers/change-password.controller.js";
 import { forgotPasswordController } from "./controllers/forgot-password.controller.js";
 import { loginController } from "./controllers/login.controller.js";
 import { logoutController } from "./controllers/logout.controller.js";
@@ -53,6 +54,8 @@ authRouter.post(
   resetPasswordRateLimiter,
   resetPasswordController,
 );
+
+authRouter.post("/change-password", requireAuth, changePasswordController);
 
 authRouter.post("/logout", requireAuth, logoutController);
 
