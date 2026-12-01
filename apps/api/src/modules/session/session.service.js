@@ -8,6 +8,8 @@ import {
   hashRefreshToken,
 } from "../../lib/refresh-token.js";
 
+import { AppError } from "../../common/errors/app-error.js";
+
 const sessionInputSchema = z.object({
   userId: z.string().uuid(),
 
@@ -264,6 +266,99 @@ export async function revokeOtherSessions(input) {
       revokedCount: revokedSessions.count,
     };
   });
+}
+
+const changePasswordSessionsInputSchema = z.object({
+  userId: z.string().uuid(),
+  currentSessionId: z.string().uuid(),
+});
+
+/**
+ * Revoke every other active session while preserving
+ * the session used for the current password change.
+ *
+ * Must be called inside an existing Prisma transaction.
+ */
+export async function revokeOtherSessionsForPasswordChange(tx, input) {
+  const validatedInput = changePasswordSessionsInputSchema.parse(input);
+  const now = new Date();
+
+  const currentSession = await tx.session.findFirst({
+    where: {
+      id: validatedInput.currentSessionId,
+      userId: validatedInput.userId,
+      revokedAt: null,
+      expiresAt: {
+        gt: now,
+      },
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!currentSession) {
+    throw new AppError("Invalid or expired session.", 401);
+  }
+
+  const otherSessions = await tx.session.findMany({
+    where: {
+      userId: validatedInput.userId,
+      id: {
+        not: validatedInput.currentSessionId,
+      },
+      revokedAt: null,
+      expiresAt: {
+        gt: now,
+      },
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (otherSessions.length === 0) {
+    return {
+      success: true,
+      revokedCount: 0,
+    };
+  }
+
+  const sessionIds = otherSessions.map((session) => session.id);
+
+  const revokedSessions = await tx.session.updateMany({
+    where: {
+      id: {
+        in: sessionIds,
+      },
+      userId: validatedInput.userId,
+      revokedAt: null,
+      expiresAt: {
+        gt: now,
+      },
+    },
+    data: {
+      revokedAt: now,
+      revokeReason: "PASSWORD_CHANGE",
+    },
+  });
+
+  await tx.refreshToken.updateMany({
+    where: {
+      sessionId: {
+        in: sessionIds,
+      },
+      revokedAt: null,
+    },
+    data: {
+      revokedAt: now,
+    },
+  });
+
+  return {
+    success: true,
+    revokedCount: revokedSessions.count,
+  };
 }
 
 /**
