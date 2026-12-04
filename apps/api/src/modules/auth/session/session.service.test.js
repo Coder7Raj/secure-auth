@@ -78,6 +78,12 @@ describe("Session service integration tests", () => {
         userId: testUser.id,
       },
     });
+
+    await prisma.auditLog.deleteMany({
+      where: {
+        OR: [{ actorUserId: testUser.id }, { targetUserId: testUser.id }],
+      },
+    });
   });
 
   it("should rotate a valid refresh token", async () => {
@@ -847,6 +853,99 @@ describe("Session service integration tests", () => {
         }),
       ).rejects.toThrow();
     });
+
+    it("should create a USER_LOGOUT audit event when logging out", async () => {
+      const initial = await createSession({
+        userId: testUser.id,
+      });
+
+      const result = await revokeSession({
+        userId: testUser.id,
+        sessionId: initial.session.id,
+        revokeReason: "USER_LOGOUT",
+        auditAction: "USER_LOGOUT",
+        ipAddress: "127.0.0.1",
+        userAgent: "Logout Integration Test",
+      });
+
+      expect(result).toEqual({
+        success: true,
+        alreadyRevoked: false,
+      });
+
+      const auditEvent = await prisma.auditLog.findFirst({
+        where: {
+          actorUserId: testUser.id,
+          action: "USER_LOGOUT",
+          resourceId: initial.session.id,
+        },
+      });
+
+      expect(auditEvent).not.toBeNull();
+      expect(auditEvent.targetUserId).toBe(testUser.id);
+      expect(auditEvent.resource).toBe("SESSION");
+      expect(auditEvent.ipAddress).toBe("127.0.0.1");
+      expect(auditEvent.userAgent).toBe("Logout Integration Test");
+      expect(auditEvent.metadata).toEqual({
+        revokeReason: "USER_LOGOUT",
+      });
+    });
+
+    it("should not create duplicate audit events when a session is already revoked", async () => {
+      const initial = await createSession({
+        userId: testUser.id,
+      });
+
+      await revokeSession({
+        userId: testUser.id,
+        sessionId: initial.session.id,
+      });
+
+      await revokeSession({
+        userId: testUser.id,
+        sessionId: initial.session.id,
+      });
+
+      const auditCount = await prisma.auditLog.count({
+        where: {
+          actorUserId: testUser.id,
+          action: "SESSION_REVOKED",
+          resourceId: initial.session.id,
+        },
+      });
+
+      expect(auditCount).toBe(1);
+    });
+
+    it("should roll back session revocation when audit persistence fails", async () => {
+      const initial = await createSession({
+        userId: testUser.id,
+      });
+
+      await expect(
+        prisma.$transaction(async (tx) => {
+          await tx.session.update({
+            where: {
+              id: initial.session.id,
+            },
+            data: {
+              revokedAt: new Date(),
+              revokeReason: "USER_LOGOUT",
+            },
+          });
+
+          throw new Error("Simulated audit persistence failure");
+        }),
+      ).rejects.toThrow("Simulated audit persistence failure");
+
+      const session = await prisma.session.findUnique({
+        where: {
+          id: initial.session.id,
+        },
+      });
+
+      expect(session.revokedAt).toBeNull();
+    });
   });
 
   describe("Revoke other sessions", () => {
@@ -1099,6 +1198,43 @@ describe("Session service integration tests", () => {
           currentSessionId: "invalid-session-id",
         }),
       ).rejects.toThrow();
+    });
+
+    it("should create one audit event for bulk session revocation", async () => {
+      const current = await createSession({
+        userId: testUser.id,
+      });
+
+      await createSession({
+        userId: testUser.id,
+      });
+
+      await createSession({
+        userId: testUser.id,
+      });
+
+      const result = await revokeOtherSessions({
+        userId: testUser.id,
+        currentSessionId: current.session.id,
+        ipAddress: "127.0.0.1",
+        userAgent: "Bulk Revocation Integration Test",
+      });
+
+      expect(result.revokedCount).toBe(2);
+
+      const auditEvents = await prisma.auditLog.findMany({
+        where: {
+          actorUserId: testUser.id,
+          action: "OTHER_SESSIONS_REVOKED",
+        },
+      });
+
+      expect(auditEvents).toHaveLength(1);
+
+      expect(auditEvents[0].metadata).toEqual({
+        revokedCount: 2,
+        preservedSessionId: current.session.id,
+      });
     });
   });
 

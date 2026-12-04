@@ -130,6 +130,9 @@ describe("Session controllers", () => {
         userId: req.auth.userId,
         sessionId,
         revokeReason: "USER_LOGOUT",
+        auditAction: "SESSION_REVOKED",
+        ipAddress: null,
+        userAgent: null,
       });
 
       expect(res.status).toHaveBeenCalledWith(200);
@@ -258,6 +261,8 @@ describe("Session controllers", () => {
       expect(revokeOtherSessions).toHaveBeenCalledWith({
         userId: req.auth.userId,
         currentSessionId: req.auth.sessionId,
+        ipAddress: null,
+        userAgent: null,
       });
 
       expect(res.status).toHaveBeenCalledWith(200);
@@ -305,6 +310,29 @@ describe("Session controllers", () => {
       await revokeOtherSessionsController(req, res, next);
 
       expect(next).toHaveBeenCalledWith(error);
+    });
+
+    it("should pass request metadata to the session service", async () => {
+      revokeOtherSessions.mockResolvedValue({
+        success: true,
+        revokedCount: 2,
+      });
+
+      const req = createRequest();
+      req.ip = "127.0.0.1";
+      req.get = vi.fn().mockReturnValue("Test Browser");
+
+      const res = createResponse();
+      const next = vi.fn();
+
+      await revokeOtherSessionsController(req, res, next);
+
+      expect(revokeOtherSessions).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ipAddress: "127.0.0.1",
+          userAgent: "Test Browser",
+        }),
+      );
     });
   });
 });

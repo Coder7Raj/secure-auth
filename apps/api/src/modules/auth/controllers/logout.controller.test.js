@@ -46,7 +46,25 @@ describe("logoutController", () => {
       userId: req.auth.userId,
       sessionId: req.auth.sessionId,
       revokeReason: "USER_LOGOUT",
+      auditAction: "USER_LOGOUT",
+      ipAddress: null,
+      userAgent: null,
     });
+  });
+
+  it("should pass request metadata to the session service", async () => {
+    req.ip = "127.0.0.1";
+    req.get = vi.fn().mockReturnValue("Test Browser");
+
+    await logoutController(req, res, next);
+
+    expect(mocks.revokeSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ipAddress: "127.0.0.1",
+        userAgent: "Test Browser",
+        auditAction: "USER_LOGOUT",
+      }),
+    );
   });
 
   it("should clear both authentication cookies", async () => {
