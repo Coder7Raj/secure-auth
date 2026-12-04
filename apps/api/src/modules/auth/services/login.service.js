@@ -1,7 +1,7 @@
 import { AppError } from "../../../common/errors/app-error.js";
 import { prisma } from "../../../lib/prisma.js";
+import { recordAuditEvent } from "../../audit/audit-log.service.js";
 import { createSessionInTransaction } from "../../auth/session/session.service.js";
-
 import {
   consumeLoginAttempt,
   resetAccountThrottle,
@@ -31,6 +31,26 @@ async function recordLoginAttempt({
       ipAddress: ipAddress?.slice(0, 45) ?? null,
       userAgent: userAgent?.slice(0, 512) ?? null,
       success,
+      failureReason,
+    },
+  });
+}
+
+async function recordLoginFailure({
+  userId,
+  ipAddress,
+  userAgent,
+  failureReason,
+  action,
+}) {
+  await recordAuditEvent({
+    targetUserId: userId ?? null,
+    action,
+    resource: userId ? "USER" : null,
+    resourceId: userId ?? null,
+    ipAddress,
+    userAgent,
+    metadata: {
       failureReason,
     },
   });
@@ -96,6 +116,14 @@ export async function loginUser(
       failureReason: "INVALID_CREDENTIALS",
     });
 
+    await recordLoginFailure({
+      userId: user?.id ?? null,
+      ipAddress,
+      userAgent,
+      failureReason: "INVALID_CREDENTIALS",
+      action: "USER_LOGIN_FAILED",
+    });
+
     throw createAuthError("Invalid email or password.", 401);
   }
 
@@ -109,9 +137,16 @@ export async function loginUser(
       failureReason: "ACCOUNT_UNVERIFIED",
     });
 
+    await recordLoginFailure({
+      userId: user.id,
+      ipAddress,
+      userAgent,
+      failureReason: "ACCOUNT_UNVERIFIED",
+      action: "USER_LOGIN_BLOCKED",
+    });
+
     throw createAuthError("Please verify your email before logging in.", 403);
   }
-
   if (user.status !== "ACTIVE") {
     await recordLoginAttempt({
       userId: user.id,
@@ -120,6 +155,14 @@ export async function loginUser(
       userAgent,
       success: false,
       failureReason: "ACCOUNT_UNAVAILABLE",
+    });
+
+    await recordLoginFailure({
+      userId: user.id,
+      ipAddress,
+      userAgent,
+      failureReason: "ACCOUNT_UNAVAILABLE",
+      action: "USER_LOGIN_BLOCKED",
     });
 
     throw createAuthError("Your account is currently unavailable.", 403);
@@ -149,6 +192,22 @@ export async function loginUser(
         failureReason: null,
       },
     });
+
+    await recordAuditEvent(
+      {
+        actorUserId: user.id,
+        targetUserId: user.id,
+        action: "USER_LOGIN",
+        resource: "USER",
+        resourceId: user.id,
+        ipAddress,
+        userAgent,
+        metadata: {
+          authenticationMethod: "PASSWORD",
+        },
+      },
+      { db: tx },
+    );
 
     return createdSession;
   });

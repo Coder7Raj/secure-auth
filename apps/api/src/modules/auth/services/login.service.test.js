@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
   consumeLoginAttempt: vi.fn(),
   resetAccountThrottle: vi.fn(),
+  recordAuditEvent: vi.fn(),
 }));
 
 vi.mock("./password.service.js", () => ({
@@ -19,6 +20,10 @@ vi.mock("./password.service.js", () => ({
 vi.mock("./login-throttle.service.js", () => ({
   consumeLoginAttempt: mocks.consumeLoginAttempt,
   resetAccountThrottle: mocks.resetAccountThrottle,
+}));
+
+vi.mock("../../audit/audit-log.service.js", () => ({
+  recordAuditEvent: mocks.recordAuditEvent,
 }));
 
 vi.mock("../../../lib/prisma.js", () => ({
@@ -59,7 +64,7 @@ const sessionResult = {
 
 describe("loginUser", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
 
     mocks.verifyPassword.mockResolvedValue(true);
 
@@ -86,6 +91,150 @@ describe("loginUser", () => {
           create: mocks.createLoginAttempt,
         },
       }),
+    );
+  });
+
+  mocks.recordAuditEvent.mockResolvedValue({});
+
+  it("should record an audit event for invalid credentials", async () => {
+    mocks.verifyPassword.mockResolvedValue(false);
+
+    await expect(
+      loginUser({
+        email: activeUser.email,
+        password: "WrongPassword123!",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 401,
+    });
+
+    expect(mocks.recordAuditEvent).toHaveBeenCalledWith({
+      targetUserId: activeUser.id,
+      action: "USER_LOGIN_FAILED",
+      resource: "USER",
+      resourceId: activeUser.id,
+      ipAddress: undefined,
+      userAgent: undefined,
+      metadata: {
+        failureReason: "INVALID_CREDENTIALS",
+      },
+    });
+  });
+
+  it("should record an audit event when the account does not exist", async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    mocks.verifyPassword.mockResolvedValue(false);
+
+    await expect(
+      loginUser({
+        email: "unknown@example.com",
+        password: "ValidPassword123!",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 401,
+    });
+
+    expect(mocks.recordAuditEvent).toHaveBeenCalledWith({
+      targetUserId: null,
+      action: "USER_LOGIN_FAILED",
+      resource: null,
+      resourceId: null,
+      ipAddress: undefined,
+      userAgent: undefined,
+      metadata: {
+        failureReason: "INVALID_CREDENTIALS",
+      },
+    });
+  });
+
+  it("should record an audit event when login is blocked for an unverified account", async () => {
+    mocks.findUnique.mockResolvedValue({
+      ...activeUser,
+      status: "PENDING_VERIFICATION",
+    });
+
+    await expect(
+      loginUser({
+        email: activeUser.email,
+        password: "ValidPassword123!",
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+    });
+
+    expect(mocks.recordAuditEvent).toHaveBeenCalledWith({
+      targetUserId: activeUser.id,
+      action: "USER_LOGIN_BLOCKED",
+      resource: "USER",
+      resourceId: activeUser.id,
+      ipAddress: undefined,
+      userAgent: undefined,
+      metadata: {
+        failureReason: "ACCOUNT_UNVERIFIED",
+      },
+    });
+  });
+
+  it("should roll back successful login when audit persistence fails", async () => {
+    mocks.recordAuditEvent.mockRejectedValue(
+      new Error("Audit persistence failed"),
+    );
+
+    await expect(
+      loginUser({
+        email: activeUser.email,
+        password: "ValidPassword123!",
+      }),
+    ).rejects.toThrow("Audit persistence failed");
+
+    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.createSessionInTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.updateUser).toHaveBeenCalledTimes(1);
+    expect(mocks.createLoginAttempt).toHaveBeenCalledTimes(1);
+    expect(mocks.resetAccountThrottle).not.toHaveBeenCalled();
+  });
+
+  it("should record a successful login audit event inside the transaction", async () => {
+    let transactionClient;
+
+    mocks.transaction.mockImplementation(async (callback) => {
+      transactionClient = {
+        user: {
+          update: mocks.updateUser,
+        },
+        loginAttempt: {
+          create: mocks.createLoginAttempt,
+        },
+      };
+
+      return callback(transactionClient);
+    });
+
+    await loginUser(
+      {
+        email: activeUser.email,
+        password: "ValidPassword123!",
+      },
+      {
+        ipAddress: "127.0.0.1",
+        userAgent: "Vitest",
+      },
+    );
+
+    expect(mocks.recordAuditEvent).toHaveBeenCalledWith(
+      {
+        actorUserId: activeUser.id,
+        targetUserId: activeUser.id,
+        action: "USER_LOGIN",
+        resource: "USER",
+        resourceId: activeUser.id,
+        ipAddress: "127.0.0.1",
+        userAgent: "Vitest",
+        metadata: {
+          authenticationMethod: "PASSWORD",
+        },
+      },
+      { db: transactionClient },
     );
   });
 
