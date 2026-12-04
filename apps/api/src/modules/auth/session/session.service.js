@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../lib/prisma.js";
 import {
   generateRefreshToken,
   hashRefreshToken,
 } from "../../../lib/refresh-token.js";
+import { recordAuditEvent } from "../../audit/audit-log.service.js";
 
 import { AppError } from "../../../common/errors/app-error.js";
 
@@ -30,11 +30,18 @@ const revokeSessionInputSchema = z.object({
   revokeReason: z
     .enum(["USER_LOGOUT", "ADMIN_ACTION", "SECURITY_EVENT"])
     .default("USER_LOGOUT"),
+  auditAction: z
+    .enum(["USER_LOGOUT", "SESSION_REVOKED"])
+    .default("SESSION_REVOKED"),
+  ipAddress: z.string().max(45).nullable().optional(),
+  userAgent: z.string().max(512).nullable().optional(),
 });
 
 const revokeOtherSessionsInputSchema = z.object({
   userId: z.string().uuid(),
   currentSessionId: z.string().uuid(),
+  ipAddress: z.string().max(45).nullable().optional(),
+  userAgent: z.string().max(512).nullable().optional(),
 });
 
 const revokeAllSessionsInputSchema = z.object({
@@ -169,6 +176,22 @@ export async function revokeSession(input) {
       },
     });
 
+    await recordAuditEvent(
+      {
+        actorUserId: validatedInput.userId,
+        targetUserId: validatedInput.userId,
+        action: validatedInput.auditAction,
+        resource: "SESSION",
+        resourceId: session.id,
+        ipAddress: validatedInput.ipAddress ?? null,
+        userAgent: validatedInput.userAgent ?? null,
+        metadata: {
+          revokeReason: validatedInput.revokeReason,
+        },
+      },
+      { db: tx },
+    );
+
     return {
       success: true,
       alreadyRevoked: false,
@@ -260,6 +283,24 @@ export async function revokeOtherSessions(input) {
         revokedAt: now,
       },
     });
+
+    if (revokedSessions.count > 0) {
+      await recordAuditEvent(
+        {
+          actorUserId: validatedInput.userId,
+          targetUserId: validatedInput.userId,
+          action: "OTHER_SESSIONS_REVOKED",
+          resource: "SESSION",
+          ipAddress: validatedInput.ipAddress ?? null,
+          userAgent: validatedInput.userAgent ?? null,
+          metadata: {
+            revokedCount: revokedSessions.count,
+            preservedSessionId: validatedInput.currentSessionId,
+          },
+        },
+        { db: tx },
+      );
+    }
 
     return {
       success: true,

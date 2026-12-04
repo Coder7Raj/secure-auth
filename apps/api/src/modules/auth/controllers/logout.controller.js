@@ -23,6 +23,9 @@ export async function logoutController(req, res, next) {
       userId,
       sessionId,
       revokeReason: "USER_LOGOUT",
+      auditAction: "USER_LOGOUT",
+      ipAddress: req.ip?.slice(0, 45) ?? null,
+      userAgent: req.get?.("user-agent")?.slice(0, 512) ?? null,
     });
 
     res.clearCookie(COOKIE_NAMES.ACCESS_TOKEN, ACCESS_COOKIE_CLEAR_OPTIONS);

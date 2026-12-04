@@ -61,6 +61,9 @@ export async function revokeSessionController(req, res, next) {
       userId: req.auth.userId,
       sessionId,
       revokeReason: "USER_LOGOUT",
+      auditAction: "SESSION_REVOKED",
+      ipAddress: req.ip?.slice(0, 45) ?? null,
+      userAgent: req.get?.("user-agent")?.slice(0, 512) ?? null,
     });
 
     if (!result.success) {
@@ -93,6 +96,8 @@ export async function revokeOtherSessionsController(req, res, next) {
     const result = await revokeOtherSessions({
       userId: req.auth.userId,
       currentSessionId: req.auth.sessionId,
+      ipAddress: req.ip?.slice(0, 45) ?? null,
+      userAgent: req.get?.("user-agent")?.slice(0, 512) ?? null,
     });
 
     if (!result.success) {
