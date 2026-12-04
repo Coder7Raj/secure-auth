@@ -615,13 +615,66 @@ export async function createSession(input) {
 }
 
 /**
+ * Record refresh-token reuse and its resulting security action.
+ *
+ * Audit writes share the transaction with session revocation.
+ * Raw tokens and token hashes are never recorded.
+ */
+async function recordRefreshTokenReuseAudit(
+  tx,
+  { session, ipAddress, userAgent, sessionRevoked, revokedTokenCount },
+) {
+  const metadata = {
+    revokeReason: "REFRESH_TOKEN_REUSE",
+    revokedTokenCount,
+  };
+
+  await recordAuditEvent(
+    {
+      actorUserId: session.userId,
+      targetUserId: session.userId,
+      action: "REFRESH_TOKEN_REUSE_DETECTED",
+      resource: "SESSION",
+      resourceId: session.id,
+      ipAddress: ipAddress ?? null,
+      userAgent: userAgent ?? null,
+      metadata: {
+        ...metadata,
+        sessionRevoked,
+      },
+    },
+    { db: tx },
+  );
+
+  if (sessionRevoked) {
+    await recordAuditEvent(
+      {
+        actorUserId: session.userId,
+        targetUserId: session.userId,
+        action: "SESSION_REVOKED",
+        resource: "SESSION",
+        resourceId: session.id,
+        ipAddress: ipAddress ?? null,
+        userAgent: userAgent ?? null,
+        metadata,
+      },
+      { db: tx },
+    );
+  }
+}
+
+/**
  * Rotate an existing refresh token.
  *
  * A consumed token triggers session-wide revocation.
  * A successful rotation preserves the original session
  * expiration and refresh-token family.
  */
-export async function rotateRefreshToken({ token }) {
+export async function rotateRefreshToken({
+  token,
+  ipAddress = null,
+  userAgent = null,
+}) {
   const tokenHash = hashRefreshToken(token);
   const now = new Date();
 
@@ -652,7 +705,7 @@ export async function rotateRefreshToken({ token }) {
   // indicates possible refresh-token compromise.
   if (storedToken.consumedAt) {
     await prisma.$transaction(async (tx) => {
-      await tx.session.updateMany({
+      const revokedSession = await tx.session.updateMany({
         where: {
           id: session.id,
           revokedAt: null,
@@ -663,7 +716,7 @@ export async function rotateRefreshToken({ token }) {
         },
       });
 
-      await tx.refreshToken.updateMany({
+      const revokedTokens = await tx.refreshToken.updateMany({
         where: {
           sessionId: session.id,
           revokedAt: null,
@@ -671,6 +724,14 @@ export async function rotateRefreshToken({ token }) {
         data: {
           revokedAt: now,
         },
+      });
+
+      await recordRefreshTokenReuseAudit(tx, {
+        session,
+        ipAddress,
+        userAgent,
+        sessionRevoked: revokedSession.count === 1,
+        revokedTokenCount: revokedTokens.count,
       });
     });
 
@@ -715,7 +776,7 @@ export async function rotateRefreshToken({ token }) {
       });
 
       if (currentToken?.consumedAt) {
-        await tx.session.updateMany({
+        const revokedSession = await tx.session.updateMany({
           where: {
             id: session.id,
             revokedAt: null,
@@ -726,7 +787,7 @@ export async function rotateRefreshToken({ token }) {
           },
         });
 
-        await tx.refreshToken.updateMany({
+        const revokedTokens = await tx.refreshToken.updateMany({
           where: {
             sessionId: session.id,
             revokedAt: null,
@@ -734,6 +795,14 @@ export async function rotateRefreshToken({ token }) {
           data: {
             revokedAt: now,
           },
+        });
+
+        await recordRefreshTokenReuseAudit(tx, {
+          session,
+          ipAddress,
+          userAgent,
+          sessionRevoked: revokedSession.count === 1,
+          revokedTokenCount: revokedTokens.count,
         });
 
         return { status: "reuse" };

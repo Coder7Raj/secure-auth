@@ -167,6 +167,40 @@ describe("Session service integration tests", () => {
     });
 
     expect(replacementToken.revokedAt).not.toBeNull();
+
+    const reuseAuditEvents = await prisma.auditLog.findMany({
+      where: {
+        actorUserId: testUser.id,
+        resourceId: initial.session.id,
+        action: {
+          in: ["REFRESH_TOKEN_REUSE_DETECTED", "SESSION_REVOKED"],
+        },
+      },
+    });
+
+    expect(reuseAuditEvents).toHaveLength(2);
+
+    expect(reuseAuditEvents.map((event) => event.action)).toEqual(
+      expect.arrayContaining([
+        "REFRESH_TOKEN_REUSE_DETECTED",
+        "SESSION_REVOKED",
+      ]),
+    );
+
+    const reuseEvent = reuseAuditEvents.find(
+      (event) => event.action === "REFRESH_TOKEN_REUSE_DETECTED",
+    );
+
+    expect(reuseEvent.resource).toBe("SESSION");
+    expect(reuseEvent.targetUserId).toBe(testUser.id);
+    expect(reuseEvent.metadata).toEqual({
+      revokeReason: "REFRESH_TOKEN_REUSE",
+      revokedTokenCount: 2,
+      sessionRevoked: true,
+    });
+
+    expect(reuseEvent.metadata).not.toHaveProperty("token");
+    expect(reuseEvent.metadata).not.toHaveProperty("tokenHash");
   });
 
   it("should roll back session and refresh-token creation when the outer transaction fails", async () => {
@@ -723,6 +757,16 @@ describe("Session service integration tests", () => {
       for (const token of tokens) {
         expect(token.revokedAt).toBeInstanceOf(Date);
       }
+
+      const reuseAuditCount = await prisma.auditLog.count({
+        where: {
+          actorUserId: testUser.id,
+          action: "REFRESH_TOKEN_REUSE_DETECTED",
+          resourceId: initial.session.id,
+        },
+      });
+
+      expect(reuseAuditCount).toBe(1);
     });
   });
 

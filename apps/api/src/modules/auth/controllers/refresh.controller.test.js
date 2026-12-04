@@ -78,6 +78,21 @@ describe("refreshController", () => {
 
     expect(mocks.rotateRefreshToken).toHaveBeenCalledWith({
       token: "old-refresh-token",
+      ipAddress: null,
+      userAgent: null,
+    });
+  });
+
+  it("should pass request metadata to the refresh service", async () => {
+    req.ip = "127.0.0.1";
+    req.get = vi.fn().mockReturnValue("Test Browser");
+
+    await refreshController(req, res, next);
+
+    expect(mocks.rotateRefreshToken).toHaveBeenCalledWith({
+      token: "old-refresh-token",
+      ipAddress: "127.0.0.1",
+      userAgent: "Test Browser",
     });
   });
 

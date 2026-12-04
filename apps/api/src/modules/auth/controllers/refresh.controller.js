@@ -32,7 +32,11 @@ export async function refreshController(req, res, next) {
     let result;
 
     try {
-      result = await rotateRefreshToken({ token: refreshToken });
+      result = await rotateRefreshToken({
+        token: refreshToken,
+        ipAddress: req.ip?.slice(0, 45) ?? null,
+        userAgent: req.get?.("user-agent")?.slice(0, 512) ?? null,
+      });
     } catch (error) {
       if (EXPECTED_REFRESH_FAILURES.has(error?.message)) {
         clearAuthenticationCookies(res);

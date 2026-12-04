@@ -15,7 +15,7 @@ const auditEventSchema = z
   .strict();
 
 const SENSITIVE_KEY_PATTERN =
-  /password|passphrase|token|secret|authorization|cookie|credential|api.?key/i;
+  /password|passphrase|access.?token|refresh.?token|token.?hash|(^|[_-])token($|[_-])|secret|authorization|cookie|credential|api.?key/i;
 
 const REDACTED_VALUE = "[REDACTED]";
 
