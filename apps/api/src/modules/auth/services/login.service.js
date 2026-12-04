@@ -1,6 +1,6 @@
 import { AppError } from "../../../common/errors/app-error.js";
 import { prisma } from "../../../lib/prisma.js";
-import { createSession } from "../../auth/session/session.service.js";
+import { createSessionInTransaction } from "../../auth/session/session.service.js";
 
 import {
   consumeLoginAttempt,
@@ -125,28 +125,36 @@ export async function loginUser(
     throw createAuthError("Your account is currently unavailable.", 403);
   }
 
-  const sessionResult = await createSession({
-    userId: user.id,
-    ipAddress: ipAddress?.slice(0, 45) ?? null,
-    userAgent: userAgent?.slice(0, 512) ?? null,
+  // Create session, update last login, and record successful login
+  // atomically. If any operation fails, everything rolls back.
+  const sessionResult = await prisma.$transaction(async (tx) => {
+    const createdSession = await createSessionInTransaction(tx, {
+      userId: user.id,
+      ipAddress: ipAddress?.slice(0, 45) ?? null,
+      userAgent: userAgent?.slice(0, 512) ?? null,
+    });
+
+    await tx.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    await tx.loginAttempt.create({
+      data: {
+        userId: user.id,
+        email: normalizedEmail,
+        ipAddress: ipAddress?.slice(0, 45) ?? null,
+        userAgent: userAgent?.slice(0, 512) ?? null,
+        success: true,
+        failureReason: null,
+      },
+    });
+
+    return createdSession;
   });
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastLoginAt: new Date() },
-  });
-
-  await recordLoginAttempt({
-    userId: user.id,
-    email: normalizedEmail,
-    ipAddress,
-    userAgent,
-    success: true,
-    failureReason: null,
-  });
-
-  // Clear the account counter after a successful login.
-  // Keep the IP counter to prevent switching accounts to bypass IP limits.
+  // Reset the account throttle only after the transaction commits.
+  // Keep the IP throttle to prevent account-switching bypasses.
   await resetAccountThrottle(normalizedEmail);
 
   return {

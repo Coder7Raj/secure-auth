@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   createLoginAttempt: vi.fn(),
   updateUser: vi.fn(),
-  createSession: vi.fn(),
+  createSessionInTransaction: vi.fn(),
+  transaction: vi.fn(),
   consumeLoginAttempt: vi.fn(),
   resetAccountThrottle: vi.fn(),
 }));
@@ -29,11 +30,12 @@ vi.mock("../../../lib/prisma.js", () => ({
     loginAttempt: {
       create: mocks.createLoginAttempt,
     },
+    $transaction: mocks.transaction,
   },
 }));
 
-vi.mock("../../auth/session/session.service.js", () => ({
-  createSession: mocks.createSession,
+vi.mock("../session/session.service.js", () => ({
+  createSessionInTransaction: mocks.createSessionInTransaction,
 }));
 
 import { loginUser } from "./login.service.js";
@@ -69,9 +71,22 @@ describe("loginUser", () => {
     mocks.resetAccountThrottle.mockResolvedValue(undefined);
 
     mocks.findUnique.mockResolvedValue(activeUser);
+
     mocks.createLoginAttempt.mockResolvedValue({});
     mocks.updateUser.mockResolvedValue({});
-    mocks.createSession.mockResolvedValue(sessionResult);
+
+    mocks.createSessionInTransaction.mockResolvedValue(sessionResult);
+
+    mocks.transaction.mockImplementation(async (callback) =>
+      callback({
+        user: {
+          update: mocks.updateUser,
+        },
+        loginAttempt: {
+          create: mocks.createLoginAttempt,
+        },
+      }),
+    );
   });
 
   it("should reject login when the throttle limit is exceeded", async () => {
@@ -98,7 +113,7 @@ describe("loginUser", () => {
     });
 
     expect(mocks.findUnique).not.toHaveBeenCalled();
-    expect(mocks.createSession).not.toHaveBeenCalled();
+    expect(mocks.createSessionInTransaction).not.toHaveBeenCalled();
   });
 
   it("should reject when the user does not exist", async () => {
@@ -116,7 +131,18 @@ describe("loginUser", () => {
     });
 
     expect(mocks.verifyPassword).toHaveBeenCalled();
-    expect(mocks.createSession).not.toHaveBeenCalled();
+    expect(mocks.createLoginAttempt).toHaveBeenCalledWith({
+      data: {
+        userId: null,
+        email: "unknown@example.com",
+        ipAddress: null,
+        userAgent: null,
+        success: false,
+        failureReason: "INVALID_CREDENTIALS",
+      },
+    });
+
+    expect(mocks.createSessionInTransaction).not.toHaveBeenCalled();
   });
 
   it("should reject when the password is incorrect", async () => {
@@ -132,7 +158,7 @@ describe("loginUser", () => {
       message: "Invalid email or password.",
     });
 
-    expect(mocks.createSession).not.toHaveBeenCalled();
+    expect(mocks.createSessionInTransaction).not.toHaveBeenCalled();
   });
 
   it("should reject accounts pending email verification", async () => {
@@ -151,7 +177,7 @@ describe("loginUser", () => {
       message: "Please verify your email before logging in.",
     });
 
-    expect(mocks.createSession).not.toHaveBeenCalled();
+    expect(mocks.createSessionInTransaction).not.toHaveBeenCalled();
   });
 
   it("should reject unavailable accounts", async () => {
@@ -170,7 +196,7 @@ describe("loginUser", () => {
       message: "Your account is currently unavailable.",
     });
 
-    expect(mocks.createSession).not.toHaveBeenCalled();
+    expect(mocks.createSessionInTransaction).not.toHaveBeenCalled();
   });
 
   it("should create a session for valid credentials", async () => {
@@ -185,11 +211,18 @@ describe("loginUser", () => {
       },
     );
 
-    expect(mocks.createSession).toHaveBeenCalledWith({
-      userId: activeUser.id,
-      ipAddress: "127.0.0.1",
-      userAgent: "Vitest",
-    });
+    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+
+    expect(mocks.createSessionInTransaction).toHaveBeenCalledWith(
+      expect.any(Object),
+      {
+        userId: activeUser.id,
+        ipAddress: "127.0.0.1",
+        userAgent: "Vitest",
+      },
+    );
+
+    expect(mocks.updateUser).toHaveBeenCalledTimes(1);
 
     expect(mocks.updateUser).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -197,6 +230,19 @@ describe("loginUser", () => {
         data: { lastLoginAt: expect.any(Date) },
       }),
     );
+
+    expect(mocks.createLoginAttempt).toHaveBeenCalledTimes(1);
+
+    expect(mocks.createLoginAttempt).toHaveBeenCalledWith({
+      data: {
+        userId: activeUser.id,
+        email: activeUser.email,
+        ipAddress: "127.0.0.1",
+        userAgent: "Vitest",
+        success: true,
+        failureReason: null,
+      },
+    });
 
     expect(result.user).toEqual({
       id: activeUser.id,
@@ -209,6 +255,7 @@ describe("loginUser", () => {
     expect(result.session).toEqual(sessionResult.session);
     expect(result.refreshToken).toBe(sessionResult.refreshToken);
 
+    expect(mocks.resetAccountThrottle).toHaveBeenCalledTimes(1);
     expect(mocks.resetAccountThrottle).toHaveBeenCalledWith(activeUser.email);
   });
 
@@ -223,5 +270,29 @@ describe("loginUser", () => {
         where: { email: "user@example.com" },
       }),
     );
+  });
+
+  it("should not reset the account throttle when the login transaction fails", async () => {
+    mocks.createLoginAttempt.mockRejectedValue(
+      new Error("Login attempt persistence failed"),
+    );
+
+    await expect(
+      loginUser(
+        {
+          email: activeUser.email,
+          password: "ValidPassword123!",
+        },
+        {
+          ipAddress: "127.0.0.1",
+          userAgent: "Vitest",
+        },
+      ),
+    ).rejects.toThrow("Login attempt persistence failed");
+
+    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.createSessionInTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.updateUser).toHaveBeenCalledTimes(1);
+    expect(mocks.resetAccountThrottle).not.toHaveBeenCalled();
   });
 });

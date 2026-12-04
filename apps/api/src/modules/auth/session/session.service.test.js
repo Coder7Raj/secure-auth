@@ -23,6 +23,7 @@ if (
 const { prisma } = await import("../../../lib/prisma.js");
 const {
   createSession,
+  createSessionInTransaction,
   rotateRefreshToken,
   listActiveSessions,
   revokeSession,
@@ -160,6 +161,47 @@ describe("Session service integration tests", () => {
     });
 
     expect(replacementToken.revokedAt).not.toBeNull();
+  });
+
+  it("should roll back session and refresh-token creation when the outer transaction fails", async () => {
+    const sessionsBefore = await prisma.session.count({
+      where: { userId: testUser.id },
+    });
+
+    const tokensBefore = await prisma.refreshToken.count({
+      where: {
+        session: {
+          userId: testUser.id,
+        },
+      },
+    });
+
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await createSessionInTransaction(tx, {
+          userId: testUser.id,
+          ipAddress: "127.0.0.1",
+          userAgent: "Transaction Rollback Test",
+        });
+
+        throw new Error("Simulated login-attempt persistence failure");
+      }),
+    ).rejects.toThrow("Simulated login-attempt persistence failure");
+
+    const sessionsAfter = await prisma.session.count({
+      where: { userId: testUser.id },
+    });
+
+    const tokensAfter = await prisma.refreshToken.count({
+      where: {
+        session: {
+          userId: testUser.id,
+        },
+      },
+    });
+
+    expect(sessionsAfter).toBe(sessionsBefore);
+    expect(tokensAfter).toBe(tokensBefore);
   });
 
   describe("Active session listing", () => {
