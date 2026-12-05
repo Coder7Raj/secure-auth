@@ -19,7 +19,10 @@ export async function resendVerificationController(req, res, next) {
       });
     }
 
-    await resendVerificationEmail(validation.data.email);
+    await resendVerificationEmail(validation.data.email, {
+      ipAddress: req.ip?.slice(0, 45) ?? null,
+      userAgent: req.get("user-agent")?.slice(0, 512) ?? null,
+    });
 
     return res.status(200).json({
       success: true,

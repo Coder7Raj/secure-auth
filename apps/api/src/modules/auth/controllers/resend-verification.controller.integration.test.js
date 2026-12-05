@@ -55,6 +55,14 @@ describe("POST /api/v1/auth/resend-verification", () => {
         },
       });
 
+      await prisma.auditLog.deleteMany({
+        where: {
+          targetUserId: {
+            in: userIds,
+          },
+        },
+      });
+
       await prisma.user.deleteMany({
         where: {
           id: {
@@ -84,11 +92,12 @@ describe("POST /api/v1/auth/resend-verification", () => {
     return request(app)
       .post("/api/v1/auth/resend-verification")
       .set("Origin", "http://localhost:5173")
+      .set("User-Agent", "secure-auth-integration-test")
       .send({ email });
   }
 
   it("should return success and send an email for a pending account", async () => {
-    const { input } = await createPendingUser();
+    const { user, input } = await createPendingUser();
 
     sendVerificationEmail.mockClear();
 
@@ -106,14 +115,34 @@ describe("POST /api/v1/auth/resend-verification", () => {
         firstName: input.firstName,
       }),
     );
+
+    const auditLog = await prisma.auditLog.findFirst({
+      where: {
+        targetUserId: user.id,
+        action: "EMAIL_VERIFICATION_RESENT",
+      },
+    });
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.actorUserId).toBeNull();
+    expect(auditLog.targetUserId).toBe(user.id);
+    expect(auditLog.resource).toBe("USER");
+    expect(auditLog.resourceId).toBe(user.id);
+    expect(auditLog.userAgent).toBe("secure-auth-integration-test");
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+    });
+    expect(auditLog.metadata).not.toHaveProperty("email");
+    expect(auditLog.metadata).not.toHaveProperty("token");
+    expect(auditLog.metadata).not.toHaveProperty("tokenHash");
   });
 
   it("should return the same successful response for an unknown email", async () => {
+    const email = `${emailPrefix}${randomUUID()}@example.com`;
+
     sendVerificationEmail.mockClear();
 
-    const response = await resend(
-      `${emailPrefix}${randomUUID()}@example.com`,
-    ).expect(200);
+    const response = await resend(email).expect(200);
 
     expect(response.body.success).toBe(true);
     expect(response.body.message).toBe(
@@ -121,6 +150,15 @@ describe("POST /api/v1/auth/resend-verification", () => {
     );
 
     expect(sendVerificationEmail).not.toHaveBeenCalled();
+
+    const auditLogs = await prisma.auditLog.findMany({
+      where: {
+        action: "EMAIL_VERIFICATION_RESENT",
+        targetUserId: null,
+      },
+    });
+
+    expect(auditLogs).toHaveLength(0);
   });
 
   it("should return the same successful response for an already verified account", async () => {
@@ -144,6 +182,15 @@ describe("POST /api/v1/auth/resend-verification", () => {
     );
 
     expect(sendVerificationEmail).not.toHaveBeenCalled();
+
+    const auditLog = await prisma.auditLog.findFirst({
+      where: {
+        targetUserId: user.id,
+        action: "EMAIL_VERIFICATION_RESENT",
+      },
+    });
+
+    expect(auditLog).toBeNull();
   });
 
   it("should reject an invalid email address", async () => {

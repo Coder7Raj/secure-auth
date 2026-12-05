@@ -75,6 +75,14 @@ afterAll(async () => {
       },
     });
 
+    await prisma.auditLog.deleteMany({
+      where: {
+        targetUserId: {
+          in: userIds,
+        },
+      },
+    });
+
     await prisma.user.deleteMany({
       where: {
         id: {
@@ -90,7 +98,7 @@ afterAll(async () => {
 describe("resendVerificationEmail integration", () => {
   it("sends a new verification email for a pending account", async () => {
     const input = createRegistrationInput();
-    await registerUser(input);
+    const user = await registerUser(input);
 
     sendVerificationEmail.mockClear();
 
@@ -105,6 +113,25 @@ describe("resendVerificationEmail integration", () => {
         verificationUrl: expect.stringContaining("/verify-email?token="),
       }),
     );
+
+    const auditLog = await prisma.auditLog.findFirst({
+      where: {
+        targetUserId: user.id,
+        action: "EMAIL_VERIFICATION_RESENT",
+      },
+    });
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.actorUserId).toBeNull();
+    expect(auditLog.targetUserId).toBe(user.id);
+    expect(auditLog.resource).toBe("USER");
+    expect(auditLog.resourceId).toBe(user.id);
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+    });
+    expect(auditLog.metadata).not.toHaveProperty("email");
+    expect(auditLog.metadata).not.toHaveProperty("token");
+    expect(auditLog.metadata).not.toHaveProperty("tokenHash");
   });
 
   it("does not send an email for an unknown account", async () => {
@@ -216,5 +243,14 @@ describe("resendVerificationEmail integration", () => {
     // The database transaction has already committed.
     // Therefore, the new token remains available for another resend attempt.
     expect(activeTokens).toHaveLength(1);
+
+    const auditLog = await prisma.auditLog.findFirst({
+      where: {
+        targetUserId: user.id,
+        action: "EMAIL_VERIFICATION_RESENT",
+      },
+    });
+
+    expect(auditLog).toBeNull();
   });
 });
