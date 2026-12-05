@@ -96,4 +96,26 @@ describe("requireSameOrigin middleware", () => {
 
     expect(next.mock.calls[0][0].statusCode).toBe(403);
   });
+
+  it("should reject malformed Origin values", () => {
+    req.get.mockReturnValue("not-a-valid-origin");
+
+    requireSameOrigin(req, {}, next);
+
+    expect(next).toHaveBeenCalledOnce();
+    expect(next.mock.calls[0][0].statusCode).toBe(403);
+  });
+
+  it.each(["PUT", "PATCH", "DELETE"])(
+    "should enforce origin validation for %s requests",
+    (method) => {
+      req.method = method;
+      req.get.mockReturnValue(undefined);
+
+      requireSameOrigin(req, {}, next);
+
+      expect(next).toHaveBeenCalledOnce();
+      expect(next.mock.calls[0][0].statusCode).toBe(403);
+    },
+  );
 });
