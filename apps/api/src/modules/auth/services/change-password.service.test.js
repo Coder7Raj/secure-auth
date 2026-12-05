@@ -1,4 +1,9 @@
+vi.mock("../../audit/audit-log.service.js", () => ({
+  recordAuditEvent: vi.fn(),
+}));
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { recordAuditEvent } from "../../audit/audit-log.service.js";
 
 vi.mock("../../../lib/prisma.js", () => ({
   prisma: {
@@ -45,6 +50,7 @@ const tx = {
   user: {
     updateMany: vi.fn(),
   },
+
   auditLog: {
     create: vi.fn(),
   },
@@ -63,14 +69,19 @@ describe("changePassword", () => {
     hashPassword.mockResolvedValue(newPasswordHash);
 
     tx.user.updateMany.mockResolvedValue({ count: 1 });
-    tx.auditLog.create.mockResolvedValue({ id: "audit-log-id" });
+
+    recordAuditEvent.mockResolvedValue({
+      id: "audit-log-id",
+    });
 
     revokeOtherSessionsForPasswordChange.mockResolvedValue({
       success: true,
       revokedCount: 2,
     });
 
-    prisma.$transaction.mockImplementation(async (callback) => callback(tx));
+    prisma.$transaction.mockImplementation(async (callback) => {
+      return callback(tx);
+    });
   });
 
   it("changes the password and records an audit event", async () => {
@@ -113,8 +124,8 @@ describe("changePassword", () => {
       currentSessionId,
     });
 
-    expect(tx.auditLog.create).toHaveBeenCalledWith({
-      data: {
+    expect(recordAuditEvent).toHaveBeenCalledWith(
+      {
         actorUserId: userId,
         targetUserId: userId,
         action: "PASSWORD_CHANGED",
@@ -127,9 +138,9 @@ describe("changePassword", () => {
           sessionsRevoked: true,
           revokedSessionCount: 2,
         },
-        createdAt: expect.any(Date),
       },
-    });
+      { db: tx },
+    );
 
     expect(result).toEqual({
       success: true,
@@ -174,7 +185,7 @@ describe("changePassword", () => {
 
     expect(revokeOtherSessionsForPasswordChange).not.toHaveBeenCalled();
 
-    expect(tx.auditLog.create).not.toHaveBeenCalled();
+    expect(recordAuditEvent).not.toHaveBeenCalled();
   });
 
   it("does not complete the operation when session revocation fails", async () => {
@@ -187,7 +198,7 @@ describe("changePassword", () => {
     );
 
     expect(tx.user.updateMany).toHaveBeenCalledTimes(1);
-    expect(tx.auditLog.create).not.toHaveBeenCalled();
+    expect(recordAuditEvent).not.toHaveBeenCalled();
   });
 
   it("does not accept invalid service input", async () => {
@@ -228,11 +239,36 @@ describe("changePassword", () => {
       newPassword,
     });
 
-    expect(tx.auditLog.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
+    expect(recordAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
         ipAddress: null,
         userAgent: null,
       }),
+      { db: tx },
+    );
+  });
+
+  it("propagates audit failures so the password transaction can roll back", async () => {
+    recordAuditEvent.mockRejectedValue(new Error("Audit persistence failed"));
+
+    await expect(changePassword(input)).rejects.toThrow(
+      "Audit persistence failed",
+    );
+
+    expect(tx.user.updateMany).toHaveBeenCalledTimes(1);
+
+    expect(revokeOtherSessionsForPasswordChange).toHaveBeenCalledWith(tx, {
+      userId,
+      currentSessionId,
     });
+
+    expect(recordAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "PASSWORD_CHANGED",
+        resource: "USER",
+        resourceId: userId,
+      }),
+      { db: tx },
+    );
   });
 });

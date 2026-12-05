@@ -1,7 +1,7 @@
 import { z } from "zod";
-
 import { AppError } from "../../../common/errors/app-error.js";
 import { prisma } from "../../../lib/prisma.js";
+import { recordAuditEvent } from "../../audit/audit-log.service.js";
 import { revokeOtherSessionsForPasswordChange } from "../../auth/session/session.service.js";
 import { hashPassword, verifyPassword } from "./password.service.js";
 
@@ -88,8 +88,8 @@ export async function changePassword(input) {
       currentSessionId,
     });
 
-    await tx.auditLog.create({
-      data: {
+    await recordAuditEvent(
+      {
         actorUserId: userId,
         targetUserId: userId,
         action: "PASSWORD_CHANGED",
@@ -102,9 +102,9 @@ export async function changePassword(input) {
           sessionsRevoked: true,
           revokedSessionCount: sessionResult.revokedCount,
         },
-        createdAt: now,
       },
-    });
+      { db: tx },
+    );
 
     return {
       success: true,
