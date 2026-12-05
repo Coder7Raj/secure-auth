@@ -2,17 +2,15 @@ import { Router } from "express";
 
 import { requireAuth } from "../../common/middleware/require-auth.js";
 import { requirePermission } from "../../common/middleware/require-permission.js";
-
-import { PERMISSIONS } from "../rbac/rbac.constants.js";
-
-import { updateUserStatusController } from "./controllers/user-status.controller.js";
+import { updateUserStatusController } from "./admin.controller.js";
 
 const router = Router();
 
+router.use(requireAuth);
+
 router.patch(
   "/users/:userId/status",
-  requireAuth,
-  requirePermission(PERMISSIONS.USERS_SUSPEND_ANY.key),
+  requirePermission("users:suspend:any"),
   updateUserStatusController,
 );
 

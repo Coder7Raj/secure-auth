@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { AppError } from "../../../common/errors/app-error.js";
-import { updateUserStatus } from "../../users/user-status.service.js";
+import { AppError } from "../../common/errors/app-error.js";
+import { updateUserStatus } from "../users/user-status.service.js";
 
 const paramsSchema = z
   .object({
