@@ -1,12 +1,15 @@
 import argon2 from "argon2";
-
 import { AppError } from "../../../common/errors/app-error.js";
 import { env } from "../../../config/env.js";
 import { prisma } from "../../../lib/prisma.js";
 import { sendVerificationEmail } from "../../../modules/email/email.service.js";
+import { recordAuditEvent } from "../../audit/audit-log.service.js";
 import { createEmailVerificationToken } from "./email-verification.service.js";
 
-export async function registerUser(input) {
+export async function registerUser(
+  input,
+  { ipAddress = null, userAgent = null } = {},
+) {
   const { email, password, firstName, lastName } = input;
 
   const passwordHash = await argon2.hash(password, {
@@ -40,6 +43,22 @@ export async function registerUser(input) {
       });
 
       const token = await createEmailVerificationToken(createdUser.id, tx);
+
+      await recordAuditEvent(
+        {
+          actorUserId: null,
+          targetUserId: createdUser.id,
+          action: "USER_REGISTERED",
+          resource: "USER",
+          resourceId: createdUser.id,
+          ipAddress,
+          userAgent,
+          metadata: {
+            method: "SELF_SERVICE",
+          },
+        },
+        { db: tx },
+      );
 
       return {
         user: createdUser,

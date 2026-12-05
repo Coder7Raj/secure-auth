@@ -36,6 +36,7 @@ describe("registerController", () => {
     next = vi.fn();
   });
 
+  // 1. Successful registration
   it("registers a user and returns HTTP 201", async () => {
     const user = {
       id: "user-uuid",
@@ -51,12 +52,20 @@ describe("registerController", () => {
 
     await registerController(req, res, next);
 
-    expect(registerUserMock).toHaveBeenCalledWith({
-      email: "user@example.com",
-      password: "StrongPassword123!",
-      firstName: "John",
-      lastName: "Doe",
-    });
+    expect(registerUserMock).toHaveBeenCalledTimes(1);
+
+    expect(registerUserMock).toHaveBeenCalledWith(
+      {
+        email: "user@example.com",
+        password: "StrongPassword123!",
+        firstName: "John",
+        lastName: "Doe",
+      },
+      {
+        ipAddress: null,
+        userAgent: null,
+      },
+    );
 
     expect(res.status).toHaveBeenCalledWith(201);
 
@@ -69,6 +78,7 @@ describe("registerController", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  // 2. Validation errors
   it.each([
     [
       "invalid email",
@@ -123,6 +133,37 @@ describe("registerController", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  // 3. Request metadata
+  it("passes request metadata to the registration service", async () => {
+    registerUserMock.mockResolvedValue({
+      id: "user-uuid",
+      email: "user@example.com",
+      firstName: "John",
+      lastName: "Doe",
+      status: "PENDING_VERIFICATION",
+      emailVerifiedAt: null,
+      createdAt: new Date(),
+    });
+
+    req.ip = "127.0.0.1";
+    req.get = vi.fn().mockReturnValue("secure-auth-test-agent");
+
+    await registerController(req, res, next);
+
+    expect(registerUserMock).toHaveBeenCalledTimes(1);
+
+    expect(registerUserMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: "user@example.com",
+      }),
+      {
+        ipAddress: "127.0.0.1",
+        userAgent: "secure-auth-test-agent",
+      },
+    );
+  });
+
+  // 4. Duplicate email error
   it("forwards duplicate email errors to the error handler", async () => {
     const error = new AppError(
       "An account with this email already exists",
@@ -138,6 +179,7 @@ describe("registerController", () => {
     expect(res.json).not.toHaveBeenCalled();
   });
 
+  // 5. Unexpected service error
   it("forwards unexpected service errors to the error handler", async () => {
     const error = new Error("Database connection failed");
 

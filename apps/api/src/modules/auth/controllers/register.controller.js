@@ -27,7 +27,10 @@ export async function registerController(req, res, next) {
     }
 
     // Execute registration business logic.
-    const user = await registerUser(validation.data);
+    const user = await registerUser(validation.data, {
+      ipAddress: req.ip?.slice(0, 45) ?? null,
+      userAgent: req.get?.("user-agent")?.slice(0, 512) ?? null,
+    });
 
     // Return the safe user representation.
     return res.status(201).json({

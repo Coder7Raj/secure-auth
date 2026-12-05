@@ -49,17 +49,50 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  if (prisma) {
-    await prisma.user.deleteMany({
+  if (!prisma) {
+    return;
+  }
+
+  const users = await prisma.user.findMany({
+    where: {
+      email: {
+        startsWith: testEmailPrefix,
+      },
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  const userIds = users.map((user) => user.id);
+
+  if (userIds.length > 0) {
+    await prisma.auditLog.deleteMany({
       where: {
-        email: {
-          startsWith: testEmailPrefix,
+        targetUserId: {
+          in: userIds,
         },
       },
     });
 
-    await prisma.$disconnect();
+    await prisma.emailVerificationToken.deleteMany({
+      where: {
+        userId: {
+          in: userIds,
+        },
+      },
+    });
+
+    await prisma.user.deleteMany({
+      where: {
+        id: {
+          in: userIds,
+        },
+      },
+    });
   }
+
+  await prisma.$disconnect();
 });
 
 describe("registerUser integration", () => {
@@ -79,6 +112,27 @@ describe("registerUser integration", () => {
 
     expect(storedUser).not.toBeNull();
     expect(storedUser.passwordHash).not.toBe(input.password);
+
+    const auditLog = await prisma.auditLog.findFirst({
+      where: {
+        targetUserId: user.id,
+        action: "USER_REGISTERED",
+      },
+    });
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.actorUserId).toBeNull();
+    expect(auditLog.targetUserId).toBe(user.id);
+    expect(auditLog.resource).toBe("USER");
+    expect(auditLog.resourceId).toBe(user.id);
+    expect(auditLog.metadata).toMatchObject({
+      method: "SELF_SERVICE",
+    });
+
+    expect(auditLog.metadata).not.toHaveProperty("email");
+    expect(auditLog.metadata).not.toHaveProperty("password");
+    expect(auditLog.metadata).not.toHaveProperty("passwordHash");
+    expect(auditLog.metadata).not.toHaveProperty("verificationToken");
   });
 
   it("stores the password as a valid Argon2id hash", async () => {
@@ -152,5 +206,18 @@ describe("registerUser integration", () => {
     });
 
     expect(count).toBe(1);
+    const auditCount = await prisma.auditLog.count({
+      where: {
+        targetUserId: (
+          await prisma.user.findUniqueOrThrow({
+            where: { email: input.email },
+            select: { id: true },
+          })
+        ).id,
+        action: "USER_REGISTERED",
+      },
+    });
+
+    expect(auditCount).toBe(1);
   });
 });

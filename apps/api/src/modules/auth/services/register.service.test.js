@@ -6,11 +6,17 @@ vi.mock("../../email/email.service.js", () => ({
   }),
 }));
 
-const { hash, create, updateManyToken, createToken } = vi.hoisted(() => ({
-  hash: vi.fn(),
-  create: vi.fn(),
-  updateManyToken: vi.fn(),
-  createToken: vi.fn(),
+const { hash, create, updateManyToken, createToken, recordAuditEventMock } =
+  vi.hoisted(() => ({
+    hash: vi.fn(),
+    create: vi.fn(),
+    updateManyToken: vi.fn(),
+    createToken: vi.fn(),
+    recordAuditEventMock: vi.fn(),
+  }));
+
+vi.mock("../../audit/audit-log.service.js", () => ({
+  recordAuditEvent: recordAuditEventMock,
 }));
 
 vi.mock("argon2", () => ({
@@ -66,6 +72,57 @@ describe("Registration service", () => {
     create.mockResolvedValue(createdUser);
     updateManyToken.mockResolvedValue({ count: 0 });
     createToken.mockResolvedValue({ id: "verification-token-id" });
+    recordAuditEventMock.mockResolvedValue(undefined);
+  });
+
+  it("records a USER_REGISTERED audit event", async () => {
+    await registerUser(input, {
+      ipAddress: "127.0.0.1",
+      userAgent: "vitest-agent",
+    });
+
+    expect(recordAuditEventMock).toHaveBeenCalledOnce();
+
+    expect(recordAuditEventMock).toHaveBeenCalledWith(
+      {
+        actorUserId: null,
+        targetUserId: createdUser.id,
+        action: "USER_REGISTERED",
+        resource: "USER",
+        resourceId: createdUser.id,
+        ipAddress: "127.0.0.1",
+        userAgent: "vitest-agent",
+        metadata: {
+          method: "SELF_SERVICE",
+        },
+      },
+      {
+        db: expect.objectContaining({
+          user: expect.objectContaining({
+            create: expect.any(Function),
+          }),
+        }),
+      },
+    );
+  });
+
+  it("does not include sensitive registration data in audit metadata", async () => {
+    await registerUser(input);
+
+    const [auditEvent] = recordAuditEventMock.mock.calls[0];
+
+    expect(auditEvent.metadata).not.toHaveProperty("email");
+    expect(auditEvent.metadata).not.toHaveProperty("password");
+    expect(auditEvent.metadata).not.toHaveProperty("passwordHash");
+    expect(auditEvent.metadata).not.toHaveProperty("verificationToken");
+  });
+
+  it("propagates audit failures", async () => {
+    const auditError = new Error("Audit database write failed");
+
+    recordAuditEventMock.mockRejectedValueOnce(auditError);
+
+    await expect(registerUser(input)).rejects.toBe(auditError);
   });
 
   it("should successfully register a user", async () => {
@@ -176,4 +233,3 @@ describe("Registration service", () => {
     });
   });
 });
-

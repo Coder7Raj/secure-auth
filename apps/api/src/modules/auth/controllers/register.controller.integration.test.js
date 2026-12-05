@@ -34,13 +34,44 @@ describe("POST /api/v1/auth/register", () => {
   });
 
   afterAll(async () => {
-    await prisma.user.deleteMany({
+    const users = await prisma.user.findMany({
       where: {
         email: {
           startsWith: emailPrefix,
         },
       },
+      select: {
+        id: true,
+      },
     });
+
+    const userIds = users.map((user) => user.id);
+
+    if (userIds.length > 0) {
+      await prisma.auditLog.deleteMany({
+        where: {
+          targetUserId: {
+            in: userIds,
+          },
+        },
+      });
+
+      await prisma.emailVerificationToken.deleteMany({
+        where: {
+          userId: {
+            in: userIds,
+          },
+        },
+      });
+
+      await prisma.user.deleteMany({
+        where: {
+          id: {
+            in: userIds,
+          },
+        },
+      });
+    }
 
     await prisma.$disconnect();
   });
@@ -61,6 +92,7 @@ describe("POST /api/v1/auth/register", () => {
     const response = await request(app)
       .post("/api/v1/auth/register")
       .set("Origin", "http://localhost:5173")
+      .set("User-Agent", "secure-auth-registration-test")
       .send(input);
 
     expect(response.status).toBe(201);
@@ -74,6 +106,23 @@ describe("POST /api/v1/auth/register", () => {
     });
 
     expect(response.body.data.user).not.toHaveProperty("passwordHash");
+
+    const userId = response.body.data.user.id;
+
+    const auditLog = await prisma.auditLog.findFirst({
+      where: {
+        targetUserId: userId,
+        action: "USER_REGISTERED",
+      },
+    });
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.actorUserId).toBeNull();
+    expect(auditLog.resourceId).toBe(userId);
+    expect(auditLog.userAgent).toBe("secure-auth-registration-test");
+    expect(auditLog.metadata).toMatchObject({
+      method: "SELF_SERVICE",
+    });
   });
 
   it("should persist a valid Argon2id password hash", async () => {
