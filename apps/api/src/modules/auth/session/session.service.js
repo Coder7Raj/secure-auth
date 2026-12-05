@@ -514,68 +514,6 @@ function calculateSessionExpiration(now) {
 }
 
 /**
- * Create a new authenticated session and its initial refresh token.
- *
- * The session and refresh-token records are created atomically.
- */
-// export async function createSession(input) {
-//   const validatedInput = sessionInputSchema.parse(input);
-
-//   const now = new Date();
-//   const sessionId = randomUUID();
-//   const familyId = randomUUID();
-
-//   const expiresAt = calculateSessionExpiration(now);
-
-//   const { token, tokenHash } = generateRefreshToken();
-
-//   const session = await prisma.$transaction(async (tx) => {
-//     const createdSession = await tx.session.create({
-//       data: {
-//         id: sessionId,
-//         userId: validatedInput.userId,
-
-//         ipAddress: validatedInput.ipAddress ?? null,
-//         userAgent: validatedInput.userAgent ?? null,
-//         deviceName: validatedInput.deviceName ?? null,
-
-//         createdAt: now,
-//         lastSeenAt: now,
-//         expiresAt,
-//       },
-//       select: {
-//         id: true,
-//         userId: true,
-//         ipAddress: true,
-//         userAgent: true,
-//         deviceName: true,
-//         createdAt: true,
-//         lastSeenAt: true,
-//         expiresAt: true,
-//         revokedAt: true,
-//       },
-//     });
-
-//     await tx.refreshToken.create({
-//       data: {
-//         sessionId: createdSession.id,
-//         tokenHash,
-//         familyId,
-//         createdAt: now,
-//         expiresAt,
-//       },
-//     });
-
-//     return createdSession;
-//   });
-
-//   return {
-//     session,
-//     refreshToken: token,
-//   };
-// }
-
-/**
  * Create a session and its initial refresh token
  * using an existing Prisma transaction.
  *
