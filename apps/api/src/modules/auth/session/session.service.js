@@ -209,6 +209,11 @@ export async function revokeOtherSessions(input) {
     const currentSession = await tx.session.findFirst({
       where: {
         id: validatedInput.currentSessionId,
+        user: {
+          is: {
+            status: "ACTIVE",
+          },
+        },
         userId: validatedInput.userId,
         revokedAt: null,
         expiresAt: {
@@ -233,6 +238,11 @@ export async function revokeOtherSessions(input) {
         userId: validatedInput.userId,
         id: {
           not: validatedInput.currentSessionId,
+        },
+        user: {
+          is: {
+            status: "ACTIVE",
+          },
         },
         revokedAt: null,
         expiresAt: {
@@ -260,6 +270,11 @@ export async function revokeOtherSessions(input) {
           in: sessionIds,
         },
         userId: validatedInput.userId,
+        user: {
+          is: {
+            status: "ACTIVE",
+          },
+        },
         revokedAt: null,
         expiresAt: {
           gt: now,
@@ -327,6 +342,11 @@ export async function revokeOtherSessionsForPasswordChange(tx, input) {
   const currentSession = await tx.session.findFirst({
     where: {
       id: validatedInput.currentSessionId,
+      user: {
+        is: {
+          status: "ACTIVE",
+        },
+      },
       userId: validatedInput.userId,
       revokedAt: null,
       expiresAt: {
@@ -347,6 +367,11 @@ export async function revokeOtherSessionsForPasswordChange(tx, input) {
       userId: validatedInput.userId,
       id: {
         not: validatedInput.currentSessionId,
+      },
+      user: {
+        is: {
+          status: "ACTIVE",
+        },
       },
       revokedAt: null,
       expiresAt: {
@@ -371,6 +396,11 @@ export async function revokeOtherSessionsForPasswordChange(tx, input) {
     where: {
       id: {
         in: sessionIds,
+      },
+      user: {
+        is: {
+          status: "ACTIVE",
+        },
       },
       userId: validatedInput.userId,
       revokedAt: null,
@@ -554,6 +584,20 @@ function calculateSessionExpiration(now) {
  */
 export async function createSessionInTransaction(tx, input) {
   const validatedInput = sessionInputSchema.parse(input);
+
+  const user = await tx.user.findFirst({
+    where: {
+      id: validatedInput.userId,
+      status: "ACTIVE",
+    },
+    select: {
+      id: true,
+    },
+  });
+
+  if (!user) {
+    throw new AppError("User account is not active.", 403);
+  }
 
   const now = new Date();
   const sessionId = randomUUID();
@@ -814,13 +858,18 @@ export async function rotateRefreshToken({
       return { status: "invalid" };
     }
 
-    // Confirm that the session is still active.
+    // Confirm that the session and associated user are still active.
     const sessionUpdate = await tx.session.updateMany({
       where: {
         id: session.id,
         revokedAt: null,
         expiresAt: {
           gt: now,
+        },
+        user: {
+          is: {
+            status: "ACTIVE",
+          },
         },
       },
       data: {
