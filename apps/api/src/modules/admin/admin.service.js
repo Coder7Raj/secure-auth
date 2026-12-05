@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listUsersSchema } from "./schemas/list-users.schema.js";
 
 import { AppError } from "../../common/errors/app-error.js";
 import { prisma } from "../../lib/prisma.js";
@@ -115,4 +116,79 @@ export async function updateUserStatus(input) {
       revokedSessionCount,
     };
   });
+}
+
+export async function listUsers(input) {
+  const validation = listUsersSchema.safeParse(input);
+
+  if (!validation.success) {
+    throw new AppError("Invalid user list parameters.", 400);
+  }
+
+  const { page, limit, status, search, sortBy, sortOrder } = validation.data;
+
+  const where = {
+    ...(status && { status }),
+
+    ...(search && {
+      OR: [
+        {
+          email: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+        {
+          firstName: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+        {
+          lastName: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+      ],
+    }),
+  };
+
+  const [users, totalItems] = await prisma.$transaction([
+    prisma.user.findMany({
+      where,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: {
+        [sortBy]: sortOrder,
+      },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        status: true,
+        emailVerifiedAt: true,
+        lastLoginAt: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+
+    prisma.user.count({ where }),
+  ]);
+
+  const totalPages = Math.ceil(totalItems / limit);
+
+  return {
+    users,
+    pagination: {
+      page,
+      limit,
+      totalItems,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPreviousPage: page > 1,
+    },
+  };
 }

@@ -14,6 +14,9 @@ import {
 import { requireSameOrigin } from "./common/middleware/require-same-origin.js";
 
 const app = express();
+if (process.env.NODE_ENV === "test") {
+  app.set("trust proxy", "loopback");
+}
 
 app.disable("x-powered-by");
 
