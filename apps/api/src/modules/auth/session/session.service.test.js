@@ -768,6 +768,50 @@ describe("Session service integration tests", () => {
 
       expect(reuseAuditCount).toBe(1);
     });
+
+    it("should record only one reuse incident for concurrent replays of a consumed token", async () => {
+      const initial = await createSession({
+        userId: testUser.id,
+      });
+
+      // Consume the original token first.
+      await rotateRefreshToken({
+        token: initial.refreshToken,
+      });
+
+      // Now replay the already-consumed token concurrently.
+      const results = await Promise.allSettled([
+        rotateRefreshToken({
+          token: initial.refreshToken,
+        }),
+        rotateRefreshToken({
+          token: initial.refreshToken,
+        }),
+      ]);
+
+      expect(
+        results.filter((result) => result.status === "rejected"),
+      ).toHaveLength(2);
+
+      const reuseAuditCount = await prisma.auditLog.count({
+        where: {
+          actorUserId: testUser.id,
+          action: "REFRESH_TOKEN_REUSE_DETECTED",
+          resourceId: initial.session.id,
+        },
+      });
+
+      const revocationAuditCount = await prisma.auditLog.count({
+        where: {
+          actorUserId: testUser.id,
+          action: "SESSION_REVOKED",
+          resourceId: initial.session.id,
+        },
+      });
+
+      expect(reuseAuditCount).toBe(1);
+      expect(revocationAuditCount).toBe(1);
+    });
   });
 
   describe("Session revocation", () => {

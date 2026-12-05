@@ -624,6 +624,11 @@ async function recordRefreshTokenReuseAudit(
   tx,
   { session, ipAddress, userAgent, sessionRevoked, revokedTokenCount },
 ) {
+  // Only the transaction that first revokes the session records the reuse-detection incident.
+  if (!sessionRevoked) {
+    return;
+  }
+
   const metadata = {
     revokeReason: "REFRESH_TOKEN_REUSE",
     revokedTokenCount,
@@ -640,27 +645,25 @@ async function recordRefreshTokenReuseAudit(
       userAgent: userAgent ?? null,
       metadata: {
         ...metadata,
-        sessionRevoked,
+        sessionRevoked: true,
       },
     },
     { db: tx },
   );
 
-  if (sessionRevoked) {
-    await recordAuditEvent(
-      {
-        actorUserId: session.userId,
-        targetUserId: session.userId,
-        action: "SESSION_REVOKED",
-        resource: "SESSION",
-        resourceId: session.id,
-        ipAddress: ipAddress ?? null,
-        userAgent: userAgent ?? null,
-        metadata,
-      },
-      { db: tx },
-    );
-  }
+  await recordAuditEvent(
+    {
+      actorUserId: session.userId,
+      targetUserId: session.userId,
+      action: "SESSION_REVOKED",
+      resource: "SESSION",
+      resourceId: session.id,
+      ipAddress: ipAddress ?? null,
+      userAgent: userAgent ?? null,
+      metadata,
+    },
+    { db: tx },
+  );
 }
 
 /**
