@@ -19,6 +19,25 @@ async function loadApp() {
     requirePermission: mocks.requirePermission,
   }));
 
+  vi.doMock("../../src/common/middleware/require-same-origin.js", () => ({
+    requireSameOrigin: (req, res, next) => {
+      const origin = req.get("Origin");
+
+      if (
+        ["GET", "HEAD", "OPTIONS"].includes(req.method) ||
+        origin === "http://localhost:5173"
+      ) {
+        return next();
+      }
+
+      return next({
+        name: "AppError",
+        message: "Invalid or missing request origin",
+        statusCode: 403,
+      });
+    },
+  }));
+
   const module = await import("../../src/app.js");
 
   app = module.default;
