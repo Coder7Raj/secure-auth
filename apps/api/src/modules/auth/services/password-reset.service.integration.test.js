@@ -159,15 +159,19 @@ describe("Password reset service integration", () => {
     });
 
     expect(auditLog).not.toBeNull();
+
+    expect(auditLog.targetUserId).toBe(user.id);
+    expect(auditLog.createdAt).toBeInstanceOf(Date);
+    expect(auditLog.metadata).toMatchObject({
+      method: "PASSWORD_RESET_TOKEN",
+      sessionsRevoked: true,
+    });
+    expect(auditLog.action).toBe("PASSWORD_RESET_COMPLETED");
     expect(auditLog.actorUserId).toBeNull();
     expect(auditLog.resource).toBe("USER");
     expect(auditLog.resourceId).toBe(user.id);
     expect(auditLog.ipAddress).toBe("127.0.0.1");
     expect(auditLog.userAgent).toBe("Password reset integration test");
-    expect(auditLog.metadata).toMatchObject({
-      method: "EMAIL_VERIFICATION_TOKEN",
-      sessionsRevoked: true,
-    });
   });
 
   it("rejects an unknown reset token without changing the password", async () => {

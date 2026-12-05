@@ -1,7 +1,7 @@
 import { z } from "zod";
-
 import { AppError } from "../../../common/errors/app-error.js";
 import { prisma } from "../../../lib/prisma.js";
+import { recordAuditEvent } from "../../audit/audit-log.service.js";
 import { revokeAllSessionsInTransaction } from "../../auth/session/session.service.js";
 import { consumePasswordResetToken } from "./password-reset-token.service.js";
 import { hashPassword } from "./password.service.js";
@@ -62,8 +62,8 @@ export async function resetPassword(input) {
     });
 
     // Record the security event.
-    await tx.auditLog.create({
-      data: {
+    await recordAuditEvent(
+      {
         actorUserId: null,
         targetUserId: userId,
         action: "PASSWORD_RESET_COMPLETED",
@@ -72,12 +72,12 @@ export async function resetPassword(input) {
         ipAddress: ipAddress ?? null,
         userAgent: userAgent ?? null,
         metadata: {
-          method: "EMAIL_VERIFICATION_TOKEN",
+          method: "PASSWORD_RESET_TOKEN",
           sessionsRevoked: true,
         },
-        createdAt: now,
       },
-    });
+      { db: tx },
+    );
 
     return {
       success: true,
