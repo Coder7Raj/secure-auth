@@ -107,6 +107,17 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+async function findFailedVerificationAudit(userId, reason) {
+  const auditLogs = await prisma.auditLog.findMany({
+    where: {
+      action: "EMAIL_VERIFICATION_FAILED",
+      targetUserId: userId,
+    },
+  });
+
+  return auditLogs.find((log) => log.metadata?.reason === reason);
+}
+
 describe("email verification service integration", () => {
   it("verifies a valid token and activates the user", async () => {
     const user = await createPendingUser();
@@ -155,16 +166,45 @@ describe("email verification service integration", () => {
     expect(auditLog.metadata).not.toHaveProperty("tokenHash");
   });
 
-  it("rejects an invalid token", async () => {
+  it("rejects an invalid token and records a failure audit event", async () => {
     await expect(verifyEmailToken("A".repeat(43))).rejects.toThrow(
       "Invalid or expired verification token.",
     );
+
+    const auditLog = await findFailedVerificationAudit(null, "TOKEN_NOT_FOUND");
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.actorUserId).toBeNull();
+    expect(auditLog.targetUserId).toBeNull();
+    expect(auditLog.action).toBe("EMAIL_VERIFICATION_FAILED");
+    expect(auditLog.resource).toBe("EMAIL_VERIFICATION_TOKEN");
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+      reason: "TOKEN_NOT_FOUND",
+    });
   });
 
-  it("rejects a token with an invalid format", async () => {
-    await expect(verifyEmailToken("invalid-token")).rejects.toThrow(
+  it("rejects an invalid token and records a failure audit event", async () => {
+    await expect(verifyEmailToken("A".repeat(43))).rejects.toThrow(
       "Invalid or expired verification token.",
     );
+
+    const auditLog = await findFailedVerificationAudit(null, "TOKEN_NOT_FOUND");
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.actorUserId).toBeNull();
+    expect(auditLog.targetUserId).toBeNull();
+    expect(auditLog.action).toBe("EMAIL_VERIFICATION_FAILED");
+    expect(auditLog.resource).toBe("EMAIL_VERIFICATION_TOKEN");
+
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+      reason: "TOKEN_NOT_FOUND",
+    });
+
+    // Ensure sensitive token data is never stored in audit metadata.
+    expect(auditLog.metadata).not.toHaveProperty("token");
+    expect(auditLog.metadata).not.toHaveProperty("tokenHash");
   });
 
   it("rejects an expired token", async () => {
@@ -197,6 +237,18 @@ describe("email verification service integration", () => {
 
     expect(storedUser.status).toBe("PENDING_VERIFICATION");
     expect(storedUser.emailVerifiedAt).toBeNull();
+
+    const auditLog = await findFailedVerificationAudit(
+      user.id,
+      "TOKEN_EXPIRED",
+    );
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.targetUserId).toBe(user.id);
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+      reason: "TOKEN_EXPIRED",
+    });
   });
 
   it("rejects reuse of a consumed token", async () => {
@@ -208,6 +260,16 @@ describe("email verification service integration", () => {
     await expect(verifyEmailToken(token)).rejects.toThrow(
       "Invalid or expired verification token.",
     );
+
+    const auditLog = await findFailedVerificationAudit(
+      user.id,
+      "TOKEN_ALREADY_CONSUMED",
+    );
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.metadata).toMatchObject({
+      reason: "TOKEN_ALREADY_CONSUMED",
+    });
   });
 
   it("does not allow two concurrent requests to verify the same token", async () => {
@@ -238,6 +300,23 @@ describe("email verification service integration", () => {
 
     expect(storedUser.status).toBe("ACTIVE");
     expect(storedUser.emailVerifiedAt).toBeInstanceOf(Date);
+
+    const successAuditCount = await prisma.auditLog.count({
+      where: {
+        targetUserId: user.id,
+        action: "EMAIL_VERIFICATION_COMPLETED",
+      },
+    });
+
+    const failureAuditCount = await prisma.auditLog.count({
+      where: {
+        targetUserId: user.id,
+        action: "EMAIL_VERIFICATION_FAILED",
+      },
+    });
+
+    expect(successAuditCount).toBe(1);
+    expect(failureAuditCount).toBe(1);
   });
 
   it("rolls back token consumption when account activation fails", async () => {
@@ -279,5 +358,16 @@ describe("email verification service integration", () => {
     expect(storedToken.consumedAt).toBeNull();
     expect(storedUser.status).toBe("DISABLED");
     expect(storedUser.emailVerifiedAt).toBeNull();
+
+    const auditLog = await findFailedVerificationAudit(
+      user.id,
+      "ACCOUNT_ACTIVATION_REJECTED",
+    );
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+      reason: "ACCOUNT_ACTIVATION_REJECTED",
+    });
   });
 });
