@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-
 import { prisma } from "../../../lib/prisma.js";
+import { recordAuditEvent } from "../../audit/audit-log.service.js";
 
 const TOKEN_BYTES = 32;
 const TOKEN_EXPIRATION_MINUTES = 30;
@@ -43,7 +43,10 @@ export async function createEmailVerificationToken(userId, db = prisma) {
   };
 }
 
-export async function verifyEmailToken(token) {
+export async function verifyEmailToken(
+  token,
+  { ipAddress = null, userAgent = null } = {},
+) {
   if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new Error("Invalid or expired verification token.");
   }
@@ -102,6 +105,23 @@ export async function verifyEmailToken(token) {
     if (activated.count !== 1) {
       throw new Error("Unable to verify email address.");
     }
+
+    // Record audit event inside the same transaction.
+    await recordAuditEvent(
+      {
+        actorUserId: null,
+        targetUserId: storedToken.userId,
+        action: "EMAIL_VERIFICATION_COMPLETED",
+        resource: "USER",
+        resourceId: storedToken.userId,
+        ipAddress,
+        userAgent,
+        metadata: {
+          method: "EMAIL_VERIFICATION_TOKEN",
+        },
+      },
+      { db: tx },
+    );
 
     return {
       success: true,

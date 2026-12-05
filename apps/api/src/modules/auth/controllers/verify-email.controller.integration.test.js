@@ -56,6 +56,14 @@ describe("POST /api/v1/auth/verify-email", () => {
         },
       });
 
+      await prisma.auditLog.deleteMany({
+        where: {
+          targetUserId: {
+            in: userIds,
+          },
+        },
+      });
+
       await prisma.user.deleteMany({
         where: {
           id: {
@@ -101,6 +109,20 @@ describe("POST /api/v1/auth/verify-email", () => {
 
     expect(storedUser.status).toBe("ACTIVE");
     expect(storedUser.emailVerifiedAt).toBeInstanceOf(Date);
+
+    const auditLog = await prisma.auditLog.findFirst({
+      where: {
+        targetUserId: user.id,
+        action: "EMAIL_VERIFICATION_COMPLETED",
+      },
+    });
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.ipAddress).toBeTruthy();
+    expect(auditLog.resourceId).toBe(user.id);
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+    });
   });
 
   it("should reject an invalid verification token", async () => {

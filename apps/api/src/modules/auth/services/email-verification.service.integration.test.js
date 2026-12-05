@@ -87,6 +87,14 @@ afterAll(async () => {
       },
     });
 
+    await prisma.auditLog.deleteMany({
+      where: {
+        targetUserId: {
+          in: userIds,
+        },
+      },
+    });
+
     await prisma.user.deleteMany({
       where: {
         id: {
@@ -128,6 +136,23 @@ describe("email verification service integration", () => {
     expect(storedUser.emailVerifiedAt).toBeInstanceOf(Date);
 
     expect(storedToken.consumedAt).toBeInstanceOf(Date);
+    const auditLog = await prisma.auditLog.findFirst({
+      where: {
+        targetUserId: user.id,
+        action: "EMAIL_VERIFICATION_COMPLETED",
+      },
+    });
+
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.actorUserId).toBeNull();
+    expect(auditLog.targetUserId).toBe(user.id);
+    expect(auditLog.resource).toBe("USER");
+    expect(auditLog.resourceId).toBe(user.id);
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+    });
+    expect(auditLog.metadata).not.toHaveProperty("token");
+    expect(auditLog.metadata).not.toHaveProperty("tokenHash");
   });
 
   it("rejects an invalid token", async () => {

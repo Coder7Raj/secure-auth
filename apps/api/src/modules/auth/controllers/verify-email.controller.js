@@ -28,7 +28,10 @@ export async function verifyEmailController(req, res, next) {
       });
     }
 
-    const result = await verifyEmailToken(validation.data.token);
+    const result = await verifyEmailToken(validation.data.token, {
+      ipAddress: req.ip?.slice(0, 45) ?? null,
+      userAgent: req.get?.("user-agent")?.slice(0, 512) ?? null,
+    });
 
     return res.status(200).json({
       success: true,
