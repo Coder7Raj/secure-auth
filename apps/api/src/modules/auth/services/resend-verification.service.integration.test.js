@@ -217,11 +217,12 @@ describe("resendVerificationEmail integration", () => {
     expect(newToken).toHaveLength(43);
   });
 
-  it("propagates email provider failures after creating the new token", async () => {
+  it("audits email provider failures and preserves the new token", async () => {
     const input = createRegistrationInput();
     const user = await registerUser(input);
 
     sendVerificationEmail.mockClear();
+
     sendVerificationEmail.mockRejectedValueOnce(
       new Error("Failed to send verification email."),
     );
@@ -240,17 +241,28 @@ describe("resendVerificationEmail integration", () => {
       },
     });
 
-    // The database transaction has already committed.
-    // Therefore, the new token remains available for another resend attempt.
     expect(activeTokens).toHaveLength(1);
 
     const auditLog = await prisma.auditLog.findFirst({
       where: {
         targetUserId: user.id,
-        action: "EMAIL_VERIFICATION_RESENT",
+        action: "EMAIL_VERIFICATION_RESEND_FAILED",
       },
     });
 
-    expect(auditLog).toBeNull();
+    expect(auditLog).not.toBeNull();
+    expect(auditLog.actorUserId).toBeNull();
+    expect(auditLog.targetUserId).toBe(user.id);
+    expect(auditLog.resource).toBe("USER");
+    expect(auditLog.resourceId).toBe(user.id);
+
+    expect(auditLog.metadata).toMatchObject({
+      method: "EMAIL_VERIFICATION_TOKEN",
+      reason: "EMAIL_PROVIDER_FAILURE",
+    });
+
+    expect(auditLog.metadata).not.toHaveProperty("email");
+    expect(auditLog.metadata).not.toHaveProperty("token");
+    expect(auditLog.metadata).not.toHaveProperty("tokenHash");
   });
 });
