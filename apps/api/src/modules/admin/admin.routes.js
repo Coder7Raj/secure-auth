@@ -9,12 +9,6 @@ const router = Router();
 
 router.use(requireAuth);
 
-router.patch(
-  "/users/:userId/status",
-  requirePermission("users:suspend:any"),
-  updateUserStatusController,
-);
-
 router.get("/users", requirePermission("users:read:any"), listUsersController);
 
 router.patch(

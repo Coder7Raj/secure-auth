@@ -87,7 +87,7 @@ export async function updateUserStatus(input) {
         revokeReason: "ADMIN_ACTION",
       });
 
-      revokedSessionCount = revocationResult.revokedSessionCount;
+      revokedSessionCount = revocationResult.revokedCount;
     }
 
     await recordAuditEvent(
