@@ -6,6 +6,7 @@ import { listUsersController } from "./admin-users.controller.js";
 import { updateUserStatusController } from "./admin.controller.js";
 
 import { listAuditLogsController } from "../audit/audit-log-query.controller.js";
+import { adminDashboardController } from "./admin-dashboard.controller.js";
 import {
   assignRoleController,
   getRoleController,
@@ -17,6 +18,12 @@ import {
 const router = Router();
 
 router.use(requireAuth);
+
+router.get(
+  "/dashboard",
+  requirePermission("users:read:any"),
+  adminDashboardController,
+);
 
 router.get("/roles", requirePermission("roles:read:any"), listRolesController);
 
