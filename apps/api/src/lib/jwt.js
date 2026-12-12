@@ -63,5 +63,12 @@ export async function verifyAccessToken(token) {
     throw new Error("Invalid JWT claims");
   }
 
+  if (
+    payload.iat > Math.floor(Date.now() / 1000) ||
+    payload.exp <= payload.iat
+  ) {
+    throw new Error("Invalid JWT timestamps");
+  }
+
   return payload;
 }

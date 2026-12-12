@@ -1,3 +1,5 @@
+import { env } from "../../config/env.js";
+
 function escapeHtml(value = "") {
   const entities = {
     "&": "&amp;",
@@ -27,19 +29,25 @@ function validateActionUrl(url) {
     throw new Error("Invalid action URL.");
   }
 
-  const isLocalhost =
-    parsedUrl.hostname === "localhost" ||
-    parsedUrl.hostname === "127.0.0.1" ||
-    parsedUrl.hostname === "[::1]";
+  const configuredOrigin = new URL(env.CLIENT_URL).origin;
 
-  const isSecure = parsedUrl.protocol === "https:";
-  const isLocalDevelopment =
-    process.env.NODE_ENV !== "production" &&
-    isLocalhost &&
-    parsedUrl.protocol === "http:";
-
-  if (!isSecure && !isLocalDevelopment) {
+  if (parsedUrl.origin !== configuredOrigin) {
     throw new Error("Invalid action URL.");
+  }
+
+  if (parsedUrl.protocol !== "https:" && env.NODE_ENV === "production") {
+    throw new Error("Invalid action URL.");
+  }
+
+  if (parsedUrl.protocol !== "https:" && env.NODE_ENV !== "production") {
+    const isLocalhost =
+      parsedUrl.hostname === "localhost" ||
+      parsedUrl.hostname === "127.0.0.1" ||
+      parsedUrl.hostname === "[::1]";
+
+    if (!isLocalhost || parsedUrl.protocol !== "http:") {
+      throw new Error("Invalid action URL.");
+    }
   }
 
   return parsedUrl.toString();
