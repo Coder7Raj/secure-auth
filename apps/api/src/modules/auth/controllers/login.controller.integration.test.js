@@ -67,10 +67,11 @@ describe("POST /api/v1/auth/login", () => {
 
   it("should authenticate an active user successfully", async () => {
     const user = await createTestUser();
-
+    const uniqueIp = `10.${parseInt(randomUUID().slice(0, 2), 16)}.${parseInt(randomUUID().slice(0, 2), 16)}.${parseInt(randomUUID().slice(0, 2), 16)}`;
     const response = await request(app)
       .post("/api/v1/auth/login")
       .set("Origin", "http://localhost:5173")
+      .set("X-Forwarded-For", uniqueIp)
       .set("User-Agent", "SecureAuth Integration Test")
       .send({
         email: user.email,

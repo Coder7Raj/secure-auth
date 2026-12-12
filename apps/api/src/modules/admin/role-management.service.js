@@ -26,6 +26,7 @@ async function requireActor(tx, actorUserId) {
   const actor = await tx.user.findUnique({
     where: { id: actorUserId },
     select: {
+      status: true,
       roles: {
         select: {
           role: {
@@ -36,7 +37,7 @@ async function requireActor(tx, actorUserId) {
     },
   });
 
-  if (!actor) {
+  if (!actor || actor.status !== "ACTIVE") {
     throw new AppError("Authentication required", 401);
   }
 

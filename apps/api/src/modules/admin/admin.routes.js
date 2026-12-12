@@ -20,17 +20,17 @@ import {
 
 const router = Router();
 
-// Authentication for all admin routes
+// Authentication for all admin routes.
 router.use(requireAuth);
 
-// Dashboard
+// Dashboard.
 router.get(
   "/dashboard",
   requirePermission("users:read:any"),
   adminDashboardController,
 );
 
-// Role management
+// Role management.
 router.get("/roles", requirePermission("roles:read:any"), listRolesController);
 
 router.get(
@@ -51,21 +51,21 @@ router.delete(
   revokeRoleController,
 );
 
-// Permissions
+// Permissions.
 router.get(
   "/permissions",
   requirePermission("permissions:read:any"),
   listPermissionsController,
 );
 
-// Audit logs
+// Audit logs.
 router.get(
   "/audit-logs",
   requirePermission("audit-logs:read:any"),
   listAuditLogsController,
 );
 
-// User management
+// User management.
 router.get("/users", requirePermission("users:read:any"), listUsersController);
 
 router.get(
