@@ -5,6 +5,7 @@ import { requirePermission } from "../../common/middleware/require-permission.js
 import { listUsersController } from "./admin-users.controller.js";
 import { updateUserStatusController } from "./admin.controller.js";
 
+import { listAuditLogsController } from "../audit/audit-log-query.controller.js";
 import {
   assignRoleController,
   getRoleController,
@@ -41,6 +42,12 @@ router.delete(
   "/users/:userId/roles/:roleId",
   requirePermission("roles:assign:any"),
   revokeRoleController,
+);
+
+router.get(
+  "/audit-logs",
+  requirePermission("audit-logs:read:any"),
+  listAuditLogsController,
 );
 
 router.get("/users", requirePermission("users:read:any"), listUsersController);
