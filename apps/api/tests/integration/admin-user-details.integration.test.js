@@ -27,14 +27,19 @@ let admin;
 let targetUser;
 let adminToken;
 
+const createdUserIds = [];
+
 async function createUser(email, status = "ACTIVE") {
-  return prisma.user.create({
+  const user = await prisma.user.create({
     data: {
       email,
       passwordHash: await argon2.hash(PASSWORD),
       status,
     },
   });
+
+  createdUserIds.push(user.id);
+  return user;
 }
 
 async function createAdminSession(userId) {
@@ -79,30 +84,41 @@ beforeAll(async () => {
   });
 });
 
-beforeEach(async () => {
+async function cleanupTestRecords() {
+  if (createdUserIds.length === 0) return;
+
   await prisma.auditLog.deleteMany({
     where: {
-      targetUserId: targetUser.id,
+      OR: [
+        { actorUserId: { in: createdUserIds } },
+        { targetUserId: { in: createdUserIds } },
+      ],
     },
   });
 
   await prisma.loginAttempt.deleteMany({
     where: {
-      userId: targetUser.id,
+      userId: { in: createdUserIds },
     },
   });
+}
+
+beforeEach(async () => {
+  await cleanupTestRecords();
 });
 
 afterAll(async () => {
-  await prisma.user.deleteMany({
-    where: {
-      email: {
-        startsWith: EMAIL_PREFIX,
-      },
-    },
-  });
+  try {
+    await cleanupTestRecords();
 
-  await prisma.$disconnect();
+    await prisma.user.deleteMany({
+      where: {
+        id: { in: createdUserIds },
+      },
+    });
+  } finally {
+    await prisma.$disconnect();
+  }
 });
 
 describe("GET /api/v1/admin/users/:userId", () => {

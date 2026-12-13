@@ -106,30 +106,46 @@ describe("PATCH /api/v1/admin/users/:userId/status", () => {
   });
 
   afterAll(async () => {
-    if (createdUserIds.length > 0) {
-      await prisma.auditLog.deleteMany({
-        where: {
-          OR: [
-            { actorUserId: { in: createdUserIds } },
-            { targetUserId: { in: createdUserIds } },
-          ],
-        },
-      });
+    try {
+      if (createdUserIds.length > 0) {
+        await prisma.$transaction(async (tx) => {
+          await tx.loginAttempt.deleteMany({
+            where: {
+              userId: { in: createdUserIds },
+            },
+          });
 
-      await prisma.session.deleteMany({
-        where: { userId: { in: createdUserIds } },
-      });
+          await tx.auditLog.deleteMany({
+            where: {
+              OR: [
+                { actorUserId: { in: createdUserIds } },
+                { targetUserId: { in: createdUserIds } },
+              ],
+            },
+          });
 
-      await prisma.userRole.deleteMany({
-        where: { userId: { in: createdUserIds } },
-      });
+          await tx.session.deleteMany({
+            where: {
+              userId: { in: createdUserIds },
+            },
+          });
 
-      await prisma.user.deleteMany({
-        where: { id: { in: createdUserIds } },
-      });
+          await tx.userRole.deleteMany({
+            where: {
+              userId: { in: createdUserIds },
+            },
+          });
+
+          await tx.user.deleteMany({
+            where: {
+              id: { in: createdUserIds },
+            },
+          });
+        });
+      }
+    } finally {
+      await prisma.$disconnect();
     }
-
-    await prisma.$disconnect();
   });
 
   it("suspends an active user", async () => {

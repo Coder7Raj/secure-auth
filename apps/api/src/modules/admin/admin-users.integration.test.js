@@ -36,6 +36,13 @@ describe("GET /api/v1/admin/users", () => {
 
   afterAll(async () => {
     try {
+      await prisma.loginAttempt.deleteMany({
+        where: {
+          email: {
+            startsWith: EMAIL_PREFIX,
+          },
+        },
+      });
       await prisma.user.deleteMany({
         where: {
           email: {

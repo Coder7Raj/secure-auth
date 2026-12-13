@@ -53,6 +53,13 @@ describe("Session service integration tests", () => {
   afterAll(async () => {
     try {
       if (testUser) {
+        // Delete audit history before deleting the test user.
+        await prisma.auditLog.deleteMany({
+          where: {
+            OR: [{ actorUserId: testUser.id }, { targetUserId: testUser.id }],
+          },
+        });
+
         await prisma.user.delete({
           where: { id: testUser.id },
         });
@@ -61,7 +68,6 @@ describe("Session service integration tests", () => {
       await prisma.$disconnect();
     }
   });
-
   beforeEach(async () => {
     if (!testUser) return;
 

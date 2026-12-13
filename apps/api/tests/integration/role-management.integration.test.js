@@ -17,7 +17,6 @@ if (
     "Integration tests require secure_auth_test on localhost:5540",
   );
 }
-
 // Import database-dependent modules after the guard.
 const { default: app } = await import("../../src/app.js");
 const { prisma } = await import("../../../src/lib/prisma.js");
@@ -57,9 +56,43 @@ describe("Admin RBAC integration", () => {
 
   afterAll(async () => {
     try {
+      const users = await prisma.user.findMany({
+        where: {
+          email: {
+            startsWith: PREFIX,
+          },
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      const userIds = users.map((user) => user.id);
+
+      await prisma.loginAttempt.deleteMany({
+        where: {
+          email: {
+            startsWith: PREFIX,
+          },
+        },
+      });
+
+      if (userIds.length > 0) {
+        await prisma.auditLog.deleteMany({
+          where: {
+            OR: [
+              { actorUserId: { in: userIds } },
+              { targetUserId: { in: userIds } },
+            ],
+          },
+        });
+      }
+
       await prisma.user.deleteMany({
         where: {
-          email: { startsWith: PREFIX },
+          email: {
+            startsWith: PREFIX,
+          },
         },
       });
     } finally {

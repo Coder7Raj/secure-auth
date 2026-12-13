@@ -15,7 +15,142 @@ export async function getAdminDashboard(input = {}) {
   const startDate = new Date(now);
   startDate.setUTCDate(startDate.getUTCDate() - days);
 
-  const [
+  const dashboardData = await prisma.$transaction(
+    async (tx) => {
+      const [
+        totalUsers,
+        usersByStatus,
+        newUsers,
+        totalSessions,
+        activeSessions,
+        revokedSessions,
+        totalLoginAttempts,
+        successfulLogins,
+        failedLogins,
+        auditEvents,
+        registrations,
+        loginActivity,
+        securityEvents,
+      ] = await Promise.all([
+        tx.user.count(),
+
+        tx.user.groupBy({
+          by: ["status"],
+          _count: { _all: true },
+        }),
+
+        tx.user.count({
+          where: {
+            createdAt: { gte: startDate },
+          },
+        }),
+
+        tx.session.count(),
+
+        tx.session.count({
+          where: {
+            revokedAt: null,
+            expiresAt: { gt: now },
+            user: { is: { status: "ACTIVE" } },
+          },
+        }),
+
+        tx.session.count({
+          where: {
+            revokedAt: { not: null },
+          },
+        }),
+
+        tx.loginAttempt.count({
+          where: {
+            attemptedAt: { gte: startDate },
+          },
+        }),
+
+        tx.loginAttempt.count({
+          where: {
+            attemptedAt: { gte: startDate },
+            success: true,
+          },
+        }),
+
+        tx.loginAttempt.count({
+          where: {
+            attemptedAt: { gte: startDate },
+            success: false,
+          },
+        }),
+
+        tx.auditLog.count({
+          where: {
+            createdAt: { gte: startDate },
+          },
+        }),
+
+        tx.$queryRaw`
+        SELECT DATE("createdAt") AS date, COUNT(*)::int AS count
+        FROM "users"
+        WHERE "createdAt" >= ${startDate}
+        GROUP BY DATE("createdAt")
+        ORDER BY date ASC
+      `,
+
+        tx.$queryRaw`
+        SELECT
+          DATE("attemptedAt") AS date,
+          COUNT(*) FILTER (WHERE success = true)::int AS successful,
+          COUNT(*) FILTER (WHERE success = false)::int AS failed
+        FROM "login_attempts"
+        WHERE "attemptedAt" >= ${startDate}
+        GROUP BY DATE("attemptedAt")
+        ORDER BY date ASC
+      `,
+
+        tx.auditLog.groupBy({
+          by: ["action"],
+          where: {
+            createdAt: { gte: startDate },
+            action: {
+              in: [
+                "REFRESH_TOKEN_REUSE_DETECTED",
+                "SESSION_REVOKED",
+                "USER_STATUS_CHANGED",
+                "PASSWORD_RESET_COMPLETED",
+                "OTHER_SESSIONS_REVOKED",
+              ],
+            },
+          },
+          _count: { _all: true },
+          orderBy: {
+            _count: {
+              action: "desc",
+            },
+          },
+        }),
+      ]);
+
+      return {
+        totalUsers,
+        usersByStatus,
+        newUsers,
+        totalSessions,
+        activeSessions,
+        revokedSessions,
+        totalLoginAttempts,
+        successfulLogins,
+        failedLogins,
+        auditEvents,
+        registrations,
+        loginActivity,
+        securityEvents,
+      };
+    },
+    {
+      isolationLevel: "RepeatableRead",
+    },
+  );
+
+  const {
     totalUsers,
     usersByStatus,
     newUsers,
@@ -29,110 +164,14 @@ export async function getAdminDashboard(input = {}) {
     registrations,
     loginActivity,
     securityEvents,
-  ] = await prisma.$transaction([
-    prisma.user.count(),
+  } = dashboardData;
 
-    prisma.user.groupBy({
-      by: ["status"],
-      _count: { _all: true },
-    }),
-
-    prisma.user.count({
-      where: {
-        createdAt: { gte: startDate },
-      },
-    }),
-
-    prisma.session.count(),
-
-    prisma.session.count({
-      where: {
-        revokedAt: null,
-        expiresAt: { gt: now },
-        user: { is: { status: "ACTIVE" } },
-      },
-    }),
-
-    prisma.session.count({
-      where: {
-        revokedAt: { not: null },
-      },
-    }),
-
-    prisma.loginAttempt.count({
-      where: {
-        attemptedAt: { gte: startDate },
-      },
-    }),
-
-    prisma.loginAttempt.count({
-      where: {
-        attemptedAt: { gte: startDate },
-        success: true,
-      },
-    }),
-
-    prisma.loginAttempt.count({
-      where: {
-        attemptedAt: { gte: startDate },
-        success: false,
-      },
-    }),
-
-    prisma.auditLog.count({
-      where: {
-        createdAt: { gte: startDate },
-      },
-    }),
-
-    prisma.$queryRaw`
-      SELECT
-        DATE("createdAt") AS date,
-        COUNT(*)::int AS count
-      FROM "users"
-      WHERE "createdAt" >= ${startDate}
-      GROUP BY DATE("createdAt")
-      ORDER BY date ASC
-    `,
-
-    prisma.$queryRaw`
-      SELECT
-        DATE("attemptedAt") AS date,
-        COUNT(*) FILTER (WHERE success = true)::int AS successful,
-        COUNT(*) FILTER (WHERE success = false)::int AS failed
-      FROM "login_attempts"
-      WHERE "attemptedAt" >= ${startDate}
-      GROUP BY DATE("attemptedAt")
-      ORDER BY date ASC
-    `,
-
-    prisma.auditLog.groupBy({
-      by: ["action"],
-      where: {
-        createdAt: { gte: startDate },
-        action: {
-          in: [
-            "REFRESH_TOKEN_REUSE_DETECTED",
-            "SESSION_REVOKED",
-            "USER_STATUS_CHANGED",
-            "PASSWORD_RESET_COMPLETED",
-            "OTHER_SESSIONS_REVOKED",
-          ],
-        },
-      },
-      _count: { _all: true },
-      orderBy: {
-        _count: {
-          action: "desc",
-        },
-      },
-    }),
-  ]);
-
+  // const statusCounts = Object.fromEntries(
+  //   usersByStatus.map((item) => [item.status, item._count._all]),
+  // );
   const statusCounts = Object.fromEntries(
     usersByStatus.map((item) => [item.status, item._count._all]),
   );
-
   return {
     generatedAt: now,
     period: {
@@ -141,15 +180,20 @@ export async function getAdminDashboard(input = {}) {
       endDate: now,
     },
 
+    // users: {
+    //   total: totalUsers,
+    //   newUsers,
+    //   byStatus: {
+    //     PENDING_VERIFICATION: statusCounts.PENDING_VERIFICATION ?? 0,
+    //     ACTIVE: statusCounts.ACTIVE ?? 0,
+    //     SUSPENDED: statusCounts.SUSPENDED ?? 0,
+    //     DISABLED: statusCounts.DISABLED ?? 0,
+    //   },
+    // },
     users: {
       total: totalUsers,
       newUsers,
-      byStatus: {
-        PENDING_VERIFICATION: statusCounts.PENDING_VERIFICATION ?? 0,
-        ACTIVE: statusCounts.ACTIVE ?? 0,
-        SUSPENDED: statusCounts.SUSPENDED ?? 0,
-        DISABLED: statusCounts.DISABLED ?? 0,
-      },
+      byStatus: statusCounts,
     },
 
     sessions: {

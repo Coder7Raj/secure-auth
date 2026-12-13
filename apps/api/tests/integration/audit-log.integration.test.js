@@ -24,7 +24,7 @@ const { prisma } = await import("../../src/lib/prisma.js");
 const { hashPassword } =
   await import("../../src/modules/auth/services/password.service.js");
 
-const PREFIX = "audit-http-test-";
+const EMAIL_PREFIX = "audit-http-test-";
 const PASSWORD = "StrongPassword123!";
 
 describe("Admin audit-log integration", () => {
@@ -53,7 +53,7 @@ describe("Admin audit-log integration", () => {
     ]);
 
     async function createUser(role) {
-      const email = `${PREFIX}${randomUUID()}@example.com`;
+      const email = `${EMAIL_PREFIX}${randomUUID()}@example.com`;
       createdEmails.push(email);
 
       return prisma.user.create({
@@ -160,20 +160,41 @@ describe("Admin audit-log integration", () => {
 
   afterAll(async () => {
     try {
-      if (createdAuditLogIds.length > 0) {
-        await prisma.auditLog.deleteMany({
-          where: {
-            id: {
-              in: createdAuditLogIds,
-            },
+      const userIds = [superAdmin?.id, regularUser?.id].filter(Boolean);
+
+      const auditConditions = [
+        {
+          id: {
+            in: createdAuditLogIds,
           },
-        });
+        },
+      ];
+
+      if (userIds.length > 0) {
+        auditConditions.push(
+          { actorUserId: { in: userIds } },
+          { targetUserId: { in: userIds } },
+        );
       }
+
+      await prisma.auditLog.deleteMany({
+        where: {
+          OR: auditConditions,
+        },
+      });
+
+      await prisma.loginAttempt.deleteMany({
+        where: {
+          email: {
+            startsWith: EMAIL_PREFIX,
+          },
+        },
+      });
 
       await prisma.user.deleteMany({
         where: {
           email: {
-            startsWith: PREFIX,
+            startsWith: EMAIL_PREFIX,
           },
         },
       });

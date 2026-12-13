@@ -28,7 +28,7 @@ describe("Email service", () => {
     const result = await sendVerificationEmail({
       to: "user@example.com",
       firstName: "Raj",
-      verificationUrl: "https://example.com/verify?token=test",
+      verificationUrl: "http://localhost:5173/verify-email?token=test",
     });
 
     expect(result).toEqual({
@@ -55,7 +55,7 @@ describe("Email service", () => {
       sendVerificationEmail({
         to: "user@example.com",
         firstName: "Raj",
-        verificationUrl: "https://example.com/verify?token=test",
+        verificationUrl: "http://localhost:5173/verify-email?token=test",
       }),
     ).rejects.toThrow("Failed to send verification email.");
   });
@@ -69,7 +69,7 @@ describe("Email service", () => {
     await sendVerificationEmail({
       to: "user@example.com",
       firstName: '<img src=x onerror="alert(1)">',
-      verificationUrl: "https://example.com/verify?token=test",
+      verificationUrl: "http://localhost:5173/verify-email?token=test",
     });
 
     const emailPayload = sendMock.mock.calls[0][0];

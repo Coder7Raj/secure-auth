@@ -134,22 +134,33 @@ async function authenticateAs(user) {
 async function cleanupTestUsers() {
   if (createdUserIds.length === 0) return;
 
-  await prisma.auditLog.deleteMany({
-    where: {
-      OR: [
-        { actorUserId: { in: createdUserIds } },
-        { targetUserId: { in: createdUserIds } },
-      ],
-    },
-  });
+  try {
+    // Remove login history while its test-owned email prefix is identifiable.
+    await prisma.loginAttempt.deleteMany({
+      where: {
+        email: {
+          startsWith: "admin-http-test-",
+        },
+      },
+    });
 
-  await prisma.user.deleteMany({
-    where: {
-      id: { in: createdUserIds },
-    },
-  });
+    await prisma.auditLog.deleteMany({
+      where: {
+        OR: [
+          { actorUserId: { in: createdUserIds } },
+          { targetUserId: { in: createdUserIds } },
+        ],
+      },
+    });
 
-  createdUserIds = [];
+    await prisma.user.deleteMany({
+      where: {
+        id: { in: createdUserIds },
+      },
+    });
+  } finally {
+    createdUserIds = [];
+  }
 }
 
 describe("Admin API integration tests", () => {
