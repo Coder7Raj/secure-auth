@@ -5,6 +5,11 @@ import {
   createPasswordResetTemplate,
 } from "./email.templates.js";
 
+// console.log("Resend configuration:", {
+//   emailFrom: env.EMAIL_FROM,
+//   apiKeyLoaded: Boolean(env.RESEND_API_KEY),
+// });
+
 export async function sendVerificationEmail({
   to,
   firstName,
@@ -24,7 +29,9 @@ export async function sendVerificationEmail({
   });
 
   if (error) {
-    throw new Error("Failed to send verification email.");
+    console.error("Resend API error:", error);
+
+    throw new Error(`Failed to send verification email: ${error.message}`);
   }
 
   return {
