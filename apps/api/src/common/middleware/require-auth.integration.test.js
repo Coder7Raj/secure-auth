@@ -77,15 +77,39 @@ describe("requireAuth integration tests", () => {
   });
 
   afterAll(async () => {
-    await prisma.user.deleteMany({
-      where: {
-        email: {
-          startsWith: "auth-test-",
+    try {
+      const users = await prisma.user.findMany({
+        where: {
+          email: {
+            startsWith: "auth-test-",
+          },
         },
-      },
-    });
+        select: {
+          id: true,
+        },
+      });
 
-    await prisma.$disconnect();
+      const userIds = users.map((user) => user.id);
+
+      if (userIds.length > 0) {
+        await prisma.auditLog.deleteMany({
+          where: {
+            OR: [
+              { actorUserId: { in: userIds } },
+              { targetUserId: { in: userIds } },
+            ],
+          },
+        });
+
+        await prisma.user.deleteMany({
+          where: {
+            id: { in: userIds },
+          },
+        });
+      }
+    } finally {
+      await prisma.$disconnect();
+    }
   });
 
   it("should authenticate an active user with a valid session", async () => {

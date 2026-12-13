@@ -26,6 +26,7 @@ const { createSession } = await import("./session.service.js");
 
 const EMAIL_PREFIX = "session-routes-http-test-";
 const PASSWORD = "StrongPassword123!";
+const TEST_USER_AGENT = `Session Management Integration Test ${randomUUID()}`;
 
 describe("Session Management API", () => {
   const createdEmails = [];
@@ -36,6 +37,33 @@ describe("Session Management API", () => {
 
   afterAll(async () => {
     try {
+      const users = await prisma.user.findMany({
+        where: {
+          email: {
+            startsWith: EMAIL_PREFIX,
+          },
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      const userIds = users.map((user) => user.id);
+
+      await prisma.auditLog.deleteMany({
+        where: {
+          OR: [
+            { userAgent: TEST_USER_AGENT },
+            ...(userIds.length > 0
+              ? [
+                  { actorUserId: { in: userIds } },
+                  { targetUserId: { in: userIds } },
+                ]
+              : []),
+          ],
+        },
+      });
+
       await prisma.loginAttempt.deleteMany({
         where: {
           email: {
@@ -43,13 +71,14 @@ describe("Session Management API", () => {
           },
         },
       });
-      await prisma.user.deleteMany({
-        where: {
-          email: {
-            startsWith: EMAIL_PREFIX,
+
+      if (userIds.length > 0) {
+        await prisma.user.deleteMany({
+          where: {
+            id: { in: userIds },
           },
-        },
-      });
+        });
+      }
     } finally {
       await prisma.$disconnect();
     }
@@ -77,7 +106,7 @@ describe("Session Management API", () => {
       .post("/api/v1/auth/login")
       .set("Origin", "http://localhost:5173")
       .set("X-Forwarded-For", uniqueIp)
-      .set("User-Agent", "Session Management Integration Test")
+      .set("User-Agent", TEST_USER_AGENT)
       .send({
         email: user.email,
         password: PASSWORD,

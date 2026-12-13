@@ -1167,6 +1167,15 @@ describe("Session service integration tests", () => {
 
         expect(otherSession.revokedAt).toBeNull();
       } finally {
+        await prisma.auditLog.deleteMany({
+          where: {
+            OR: [
+              { actorUserId: anotherUser.id },
+              { targetUserId: anotherUser.id },
+            ],
+          },
+        });
+
         await prisma.user.delete({
           where: { id: anotherUser.id },
         });
@@ -1427,6 +1436,12 @@ describe("Session service integration tests", () => {
 
         expect(session.revokedAt).toBeNull();
       } finally {
+        await prisma.auditLog.deleteMany({
+          where: {
+            OR: [{ actorUserId: otherUser.id }, { targetUserId: otherUser.id }],
+          },
+        });
+
         await prisma.user.delete({
           where: {
             id: otherUser.id,

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../email/email.service.js", () => ({
@@ -25,9 +26,11 @@ let registerUser;
 let createEmailVerificationToken;
 let verifyEmailToken;
 
+const TEST_USER_AGENT = `Email Verification Integration Test ${randomUUID()}`;
+
 function createRegistrationInput(overrides = {}) {
   return {
-    email: `${testEmailPrefix}${crypto.randomUUID()}@example.com`,
+    email: `${testEmailPrefix}${randomUUID()}@example.com`,
     password: "StrongPassword123!",
     firstName: "Verification",
     lastName: "Integration",
@@ -44,6 +47,12 @@ async function createPendingUser() {
 
 async function createTokenForUser(userId) {
   return createEmailVerificationToken(userId);
+}
+
+async function verifyToken(token) {
+  return verifyEmailToken(token, {
+    userAgent: TEST_USER_AGENT,
+  });
 }
 
 beforeAll(async () => {
@@ -78,18 +87,31 @@ afterAll(async () => {
 
   const userIds = users.map((user) => user.id);
 
+  const auditLogConditions = [
+    {
+      userAgent: TEST_USER_AGENT,
+    },
+  ];
+
+  if (userIds.length > 0) {
+    auditLogConditions.push({
+      targetUserId: {
+        in: userIds,
+      },
+    });
+  }
+
+  // Delete audit logs before deleting users.
+  await prisma.auditLog.deleteMany({
+    where: {
+      OR: auditLogConditions,
+    },
+  });
+
   if (userIds.length > 0) {
     await prisma.emailVerificationToken.deleteMany({
       where: {
         userId: {
-          in: userIds,
-        },
-      },
-    });
-
-    await prisma.auditLog.deleteMany({
-      where: {
-        targetUserId: {
           in: userIds,
         },
       },
@@ -167,25 +189,9 @@ describe("email verification service integration", () => {
   });
 
   it("rejects an invalid token and records a failure audit event", async () => {
-    await expect(verifyEmailToken("A".repeat(43))).rejects.toThrow(
-      "Invalid or expired verification token.",
-    );
+    const token = "A".repeat(43);
 
-    const auditLog = await findFailedVerificationAudit(null, "TOKEN_NOT_FOUND");
-
-    expect(auditLog).not.toBeNull();
-    expect(auditLog.actorUserId).toBeNull();
-    expect(auditLog.targetUserId).toBeNull();
-    expect(auditLog.action).toBe("EMAIL_VERIFICATION_FAILED");
-    expect(auditLog.resource).toBe("EMAIL_VERIFICATION_TOKEN");
-    expect(auditLog.metadata).toMatchObject({
-      method: "EMAIL_VERIFICATION_TOKEN",
-      reason: "TOKEN_NOT_FOUND",
-    });
-  });
-
-  it("rejects an invalid token and records a failure audit event", async () => {
-    await expect(verifyEmailToken("A".repeat(43))).rejects.toThrow(
+    await expect(verifyToken(token)).rejects.toThrow(
       "Invalid or expired verification token.",
     );
 
@@ -277,10 +283,9 @@ describe("email verification service integration", () => {
     const { token } = await createTokenForUser(user.id);
 
     const results = await Promise.allSettled([
-      verifyEmailToken(token),
-      verifyEmailToken(token),
+      verifyToken(token),
+      verifyToken(token),
     ]);
-
     const successfulResults = results.filter(
       (result) => result.status === "fulfilled",
     );

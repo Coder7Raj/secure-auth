@@ -115,7 +115,6 @@ describe("POST /api/v1/auth/login", () => {
       .set("User-Agent", TEST_USER_AGENT)
       .set("Origin", "http://localhost:5173")
       .set("X-Forwarded-For", uniqueIp)
-      .set("User-Agent", "SecureAuth Integration Test")
       .send({
         email: user.email,
         password: PASSWORD,

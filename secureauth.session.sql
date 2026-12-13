@@ -1,4 +1,7 @@
 SELECT
-  COUNT(*) AS total_login_test_audit_logs
+  DATE("createdAt") AS audit_date,
+  COUNT(*) AS total
 FROM audit_logs
-WHERE "userAgent" LIKE 'SecureAuth Login Integration Test %';
+WHERE "userAgent" = 'SecureAuth Integration Test'
+GROUP BY DATE("createdAt")
+ORDER BY audit_date;

@@ -105,7 +105,31 @@ describe("GET /api/v1/admin/users", () => {
   });
 
   afterAll(async () => {
-    if (createdUserIds.length > 0) {
+    try {
+      const users = await prisma.user.findMany({
+        where: {
+          email: {
+            startsWith: EMAIL_PREFIX,
+          },
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      const userIds = users.map((user) => user.id);
+
+      if (userIds.length > 0) {
+        await prisma.auditLog.deleteMany({
+          where: {
+            OR: [
+              { actorUserId: { in: userIds } },
+              { targetUserId: { in: userIds } },
+            ],
+          },
+        });
+      }
+
       await prisma.loginAttempt.deleteMany({
         where: {
           email: {
@@ -113,14 +137,17 @@ describe("GET /api/v1/admin/users", () => {
           },
         },
       });
-      await prisma.user.deleteMany({
-        where: {
-          id: { in: createdUserIds },
-        },
-      });
-    }
 
-    await prisma.$disconnect();
+      if (userIds.length > 0) {
+        await prisma.user.deleteMany({
+          where: {
+            id: { in: userIds },
+          },
+        });
+      }
+    } finally {
+      await prisma.$disconnect();
+    }
   });
 
   it("returns paginated users for an authorized admin", async () => {
