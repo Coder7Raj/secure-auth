@@ -2,10 +2,11 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import ProtectedRoute from "./features/auth/components/ProtectedRoute.jsx";
 import ForgotPasswordPage from "./features/auth/pages/ForgotPasswordPage.jsx";
-import LoginPage from "./features/auth/pages/LoginPage";
-import RegisterPage from "./features/auth/pages/RegisterPage";
+import LoginPage from "./features/auth/pages/LoginPage.jsx";
+import RegisterPage from "./features/auth/pages/RegisterPage.jsx";
 import ResetPasswordPage from "./features/auth/pages/ResetPasswordPage.jsx";
-import VerifyEmailPage from "./features/auth/pages/VerifyEmailPage";
+import VerifyEmailPage from "./features/auth/pages/VerifyEmailPage.jsx";
+import AppLayout from "./features/dashboard/components/AppLayout.jsx";
 import DashboardPage from "./features/dashboard/pages/DashboardPage.jsx";
 
 function NotFoundPage() {
@@ -13,8 +14,8 @@ function NotFoundPage() {
     <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50">
       <h1 className="text-3xl font-bold text-slate-900">404</h1>
       <p className="mt-2 text-slate-500">Page not found.</p>
-      <a href="/register" className="mt-4 text-indigo-600 hover:underline">
-        Go to registration
+      <a href="/login" className="mt-4 text-indigo-600 hover:underline">
+        Go to login
       </a>
     </main>
   );
@@ -24,17 +25,19 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Public routes */}
         <Route path="/" element={<Navigate to="/register" replace />} />
-
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
-
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
+        {/* Authenticated application */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route element={<AppLayout />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+          </Route>
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

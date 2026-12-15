@@ -2,10 +2,13 @@ import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getApiError } from "../../../lib/axios";
-import { authService } from "../../../services/auth.service";
+// import { authService } from "../../../services/auth.service";
+import { useAuth } from "../context/auth-context.js";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+
+  const { login } = useAuth();
 
   const [form, setForm] = useState({
     email: "",
@@ -61,12 +64,11 @@ export default function LoginPage() {
     setMessage("");
 
     try {
-      await authService.login({
+      await login({
         email: form.email.trim().toLowerCase(),
         password: form.password,
       });
 
-      // Authentication tokens are delivered through HTTP-only cookies.
       navigate("/dashboard", { replace: true });
     } catch (error) {
       const apiError = getApiError(error);
