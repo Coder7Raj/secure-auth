@@ -1,20 +1,20 @@
-import { z } from "zod";
+// import { z } from "zod";
 import { listUsersSchema } from "./schemas/list-users.schema.js";
 
 import { AppError } from "../../common/errors/app-error.js";
 import { prisma } from "../../lib/prisma.js";
-import { recordAuditEvent } from "../audit/audit-log.service.js";
-import { revokeAllSessionsInTransaction } from "../auth/session/session.service.js";
+// import { recordAuditEvent } from "../audit/audit-log.service.js";
+// import { revokeAllSessionsInTransaction } from "../auth/session/session.service.js";
 
-const updateUserStatusSchema = z
-  .object({
-    actorUserId: z.string().uuid(),
-    targetUserId: z.string().uuid(),
-    status: z.enum(["ACTIVE", "SUSPENDED", "DISABLED"]),
-    ipAddress: z.string().max(45).nullable().optional(),
-    userAgent: z.string().max(512).nullable().optional(),
-  })
-  .strict();
+// const updateUserStatusSchema = z
+//   .object({
+//     actorUserId: z.string().uuid(),
+//     targetUserId: z.string().uuid(),
+//     status: z.enum(["ACTIVE", "SUSPENDED", "DISABLED"]),
+//     ipAddress: z.string().max(45).nullable().optional(),
+//     userAgent: z.string().max(512).nullable().optional(),
+//   })
+//   .strict();
 
 /**
  * Update a user's account status.
@@ -26,97 +26,97 @@ const updateUserStatusSchema = z
  *
  * @param {object} input
  */
-export async function updateUserStatus(input) {
-  const validation = updateUserStatusSchema.safeParse(input);
+// export async function updateUserStatus(input) {
+//   const validation = updateUserStatusSchema.safeParse(input);
 
-  if (!validation.success) {
-    throw new AppError("Invalid user status update input.", 400);
-  }
+//   if (!validation.success) {
+//     throw new AppError("Invalid user status update input.", 400);
+//   }
 
-  const { actorUserId, targetUserId, status, ipAddress, userAgent } =
-    validation.data;
+//   const { actorUserId, targetUserId, status, ipAddress, userAgent } =
+//     validation.data;
 
-  return prisma.$transaction(async (tx) => {
-    const targetUser = await tx.user.findUnique({
-      where: { id: targetUserId },
-      select: {
-        id: true,
-        status: true,
-      },
-    });
+//   return prisma.$transaction(async (tx) => {
+//     const targetUser = await tx.user.findUnique({
+//       where: { id: targetUserId },
+//       select: {
+//         id: true,
+//         status: true,
+//       },
+//     });
 
-    if (!targetUser) {
-      throw new AppError("User not found.", 404);
-    }
+//     if (!targetUser) {
+//       throw new AppError("User not found.", 404);
+//     }
 
-    const previousStatus = targetUser.status;
+//     const previousStatus = targetUser.status;
 
-    if (previousStatus === status) {
-      return {
-        userId: targetUser.id,
-        previousStatus,
-        status,
-        statusChanged: false,
-        revokedSessionCount: 0,
-      };
-    }
+//     if (previousStatus === status) {
+//       return {
+//         userId: targetUser.id,
+//         previousStatus,
+//         status,
+//         statusChanged: false,
+//         revokedSessionCount: 0,
+//       };
+//     }
 
-    // Compare-and-set prevents overwriting a concurrent status change.
-    const updateResult = await tx.user.updateMany({
-      where: {
-        id: targetUser.id,
-        status: previousStatus,
-      },
-      data: {
-        status,
-      },
-    });
+//     // Compare-and-set prevents overwriting a concurrent status change.
+//     const updateResult = await tx.user.updateMany({
+//       where: {
+//         id: targetUser.id,
+//         status: previousStatus,
+//       },
+//       data: {
+//         status,
+//       },
+//     });
 
-    if (updateResult.count !== 1) {
-      throw new AppError(
-        "User status changed concurrently. Please retry.",
-        409,
-      );
-    }
+//     if (updateResult.count !== 1) {
+//       throw new AppError(
+//         "User status changed concurrently. Please retry.",
+//         409,
+//       );
+//     }
 
-    let revokedSessionCount = 0;
+//     let revokedSessionCount = 0;
 
-    if (status === "SUSPENDED" || status === "DISABLED") {
-      const revocationResult = await revokeAllSessionsInTransaction(tx, {
-        userId: targetUser.id,
-        revokeReason: "ADMIN_ACTION",
-      });
+//     if (status === "SUSPENDED" || status === "DISABLED") {
+//       const revocationResult = await revokeAllSessionsInTransaction(tx, {
+//         userId: targetUser.id,
+//         revokeReason: "ADMIN_ACTION",
+//       });
 
-      revokedSessionCount = revocationResult.revokedCount;
-    }
+//       revokedSessionCount = revocationResult.revokedCount;
+//     }
 
-    await recordAuditEvent(
-      {
-        actorUserId,
-        targetUserId: targetUser.id,
-        action: "USER_STATUS_CHANGED",
-        resource: "USER",
-        resourceId: targetUser.id,
-        ipAddress: ipAddress ?? null,
-        userAgent: userAgent ?? null,
-        metadata: {
-          previousStatus,
-          newStatus: status,
-          revokedSessionCount,
-        },
-      },
-      { db: tx },
-    );
+//     await recordAuditEvent(
+//       {
+//         actorUserId,
+//         targetUserId: targetUser.id,
+//         action: "USER_STATUS_CHANGED",
+//         resource: "USER",
+//         resourceId: targetUser.id,
+//         ipAddress: ipAddress ?? null,
+//         userAgent: userAgent ?? null,
+//         metadata: {
+//           previousStatus,
+//           newStatus: status,
+//           revokedSessionCount,
+//         },
+//       },
+//       { db: tx },
+//     );
 
-    return {
-      userId: targetUser.id,
-      previousStatus,
-      status,
-      statusChanged: true,
-      revokedSessionCount,
-    };
-  });
-}
+//     return {
+//       userId: targetUser.id,
+//       previousStatus,
+//       status,
+//       statusChanged: true,
+//       revokedSessionCount,
+//     };
+//   });
+// }
 
 export async function listUsers(input) {
   const validation = listUsersSchema.safeParse(input);

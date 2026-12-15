@@ -1,3 +1,5 @@
+import { ZodError } from "zod";
+
 export function notFoundHandler(req, res, _next) {
   res.status(404).json({
     success: false,
@@ -9,6 +11,18 @@ export function errorHandler(err, req, res, _next) {
   // Delegate if response headers have already been sent
   if (res.headersSent) {
     return _next(err);
+  }
+
+  // Normalize Zod validation errors into HTTP 400 responses
+  if (err instanceof ZodError) {
+    return res.status(400).json({
+      success: false,
+      message: "Validation failed",
+      errors: err.issues.map((issue) => ({
+        field: issue.path.join("."),
+        message: issue.message,
+      })),
+    });
   }
 
   const rawStatusCode = err.statusCode ?? err.status;

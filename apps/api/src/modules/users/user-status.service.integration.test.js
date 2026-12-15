@@ -91,6 +91,24 @@ async function findStatusAuditEvents() {
   });
 }
 
+async function assignRole(userId, roleName) {
+  const role = await prisma.role.findUnique({
+    where: { name: roleName },
+    select: { id: true },
+  });
+
+  if (!role) {
+    throw new Error(`Missing seeded role: ${roleName}`);
+  }
+
+  await prisma.userRole.create({
+    data: {
+      userId,
+      roleId: role.id,
+    },
+  });
+}
+
 // --------------------------------------------------
 // SETUP AND CLEANUP
 // --------------------------------------------------
@@ -145,6 +163,35 @@ afterAll(async () => {
 // --------------------------------------------------
 
 describe("updateUserStatus integration", () => {
+  it("should prevent suspending the last active SUPER_ADMIN", async () => {
+    await assignRole(target.id, "SUPER_ADMIN");
+
+    await expect(updateTargetStatus("SUSPENDED")).rejects.toMatchObject({
+      statusCode: 409,
+    });
+
+    const unchangedUser = await prisma.user.findUnique({
+      where: { id: target.id },
+      select: { status: true },
+    });
+
+    expect(unchangedUser.status).toBe("ACTIVE");
+  });
+
+  it("should prevent disabling the last active SUPER_ADMIN", async () => {
+    await assignRole(target.id, "SUPER_ADMIN");
+
+    await expect(updateTargetStatus("DISABLED")).rejects.toMatchObject({
+      statusCode: 409,
+    });
+
+    const unchangedUser = await prisma.user.findUnique({
+      where: { id: target.id },
+      select: { status: true },
+    });
+
+    expect(unchangedUser.status).toBe("ACTIVE");
+  });
   // ----------------------------------------------
   // SUSPENSION
   // ----------------------------------------------

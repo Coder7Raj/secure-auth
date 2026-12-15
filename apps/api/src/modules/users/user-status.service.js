@@ -27,84 +27,130 @@ const updateUserStatusSchema = z
 export async function updateUserStatus(input) {
   const validatedInput = updateUserStatusSchema.parse(input);
 
-  return prisma.$transaction(async (tx) => {
-    const user = await tx.user.findUnique({
-      where: {
-        id: validatedInput.targetUserId,
-      },
-      select: {
-        id: true,
-        status: true,
-      },
-    });
-
-    if (!user) {
-      throw new AppError("User not found.", 404);
-    }
-
-    const previousStatus = user.status;
-
-    // Compare-and-set the status to avoid silently overwriting
-    // a concurrent administrative status change.
-    const updated = await tx.user.updateMany({
-      where: {
-        id: validatedInput.targetUserId,
-        status: previousStatus,
-      },
-      data: {
-        status: validatedInput.status,
-      },
-    });
-
-    if (updated.count !== 1) {
-      throw new AppError(
-        "User status changed concurrently. Please retry.",
-        409,
-      );
-    }
-
-    let revokedCount = 0;
-
-    // ACTIVE accounts may authenticate again, but must establish
-    // a new session. Never preserve old sessions across suspension
-    // or deactivation.
-    if (validatedInput.status !== "ACTIVE") {
-      const revocation = await revokeAllSessionsInTransaction(tx, {
-        userId: validatedInput.targetUserId,
-        revokeReason: "ADMIN_ACTION",
-      });
-
-      revokedCount = revocation.revokedCount;
-    }
-
-    const statusChanged = previousStatus !== validatedInput.status;
-
-    if (statusChanged || revokedCount > 0) {
-      await recordAuditEvent(
-        {
-          actorUserId: validatedInput.actorUserId,
-          targetUserId: validatedInput.targetUserId,
-          action: "USER_STATUS_CHANGED",
-          resource: "USER",
-          resourceId: validatedInput.targetUserId,
-          ipAddress: validatedInput.ipAddress ?? null,
-          userAgent: validatedInput.userAgent ?? null,
-          metadata: {
-            previousStatus,
-            newStatus: validatedInput.status,
-            revokedSessionCount: revokedCount,
+  return prisma.$transaction(
+    async (tx) => {
+      const user = await tx.user.findUnique({
+        where: {
+          id: validatedInput.targetUserId,
+        },
+        select: {
+          id: true,
+          status: true,
+          roles: {
+            select: {
+              role: {
+                select: {
+                  name: true,
+                },
+              },
+            },
           },
         },
-        { db: tx },
-      );
-    }
+      });
 
-    return {
-      success: true,
-      status: validatedInput.status,
-      previousStatus,
-      statusChanged,
-      revokedSessionCount: revokedCount,
-    };
-  });
+      if (!user) {
+        throw new AppError("User not found.", 404);
+      }
+
+      const previousStatus = user.status;
+
+      // Compare-and-set the status to avoid silently overwriting
+      // a concurrent administrative status change.
+      const updated = await tx.user.updateMany({
+        where: {
+          id: validatedInput.targetUserId,
+          status: previousStatus,
+        },
+        data: {
+          status: validatedInput.status,
+        },
+      });
+
+      if (updated.count !== 1) {
+        throw new AppError(
+          "User status changed concurrently. Please retry.",
+          409,
+        );
+      }
+
+      const isActiveSuperAdmin =
+        previousStatus === "ACTIVE" &&
+        user.roles.some(({ role }) => role.name === "SUPER_ADMIN");
+
+      const isDeactivating =
+        validatedInput.status === "SUSPENDED" ||
+        validatedInput.status === "DISABLED";
+
+      if (isActiveSuperAdmin && isDeactivating) {
+        const activeSuperAdminCount = await tx.user.count({
+          where: {
+            status: "ACTIVE",
+            roles: {
+              some: {
+                role: {
+                  name: "SUPER_ADMIN",
+                },
+              },
+            },
+          },
+        });
+
+        if (activeSuperAdminCount <= 1) {
+          throw new AppError(
+            "Cannot suspend or disable the last active SUPER_ADMIN",
+            409,
+          );
+        }
+      }
+
+      let revokedCount = 0;
+
+      // ACTIVE accounts may authenticate again, but must establish
+      // a new session. Never preserve old sessions across suspension
+      // or deactivation.
+      if (validatedInput.status !== "ACTIVE") {
+        const revocation = await revokeAllSessionsInTransaction(tx, {
+          userId: validatedInput.targetUserId,
+          revokeReason: "ADMIN_ACTION",
+        });
+
+        revokedCount = revocation.revokedCount;
+      }
+
+      const statusChanged = previousStatus !== validatedInput.status;
+
+      if (statusChanged || revokedCount > 0) {
+        await recordAuditEvent(
+          {
+            actorUserId: validatedInput.actorUserId,
+            targetUserId: validatedInput.targetUserId,
+            action: "USER_STATUS_CHANGED",
+            resource: "USER",
+            resourceId: validatedInput.targetUserId,
+            ipAddress: validatedInput.ipAddress ?? null,
+            userAgent: validatedInput.userAgent ?? null,
+            metadata: {
+              previousStatus,
+              newStatus: validatedInput.status,
+              revokedSessionCount: revokedCount,
+            },
+          },
+          { db: tx },
+        );
+      }
+
+      return {
+        success: true,
+        // new
+        userId: validatedInput.targetUserId,
+        status: validatedInput.status,
+        previousStatus,
+        statusChanged,
+        revokedSessionCount: revokedCount,
+      };
+    },
+    {
+      isolationLevel: "Serializable",
+    },
+  );
 }

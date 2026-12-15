@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { updateUserStatus } from "./admin.service.js";
+// import { updateUserStatus } from "./admin.service.js";
+import { updateUserStatus } from "../users/user-status.service.js";
 
 const userIdSchema = z.object({
   userId: z.string().uuid(),
