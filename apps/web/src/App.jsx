@@ -1,8 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import ProtectedRoute from "./features/auth/components/ProtectedRoute.jsx";
+import ForgotPasswordPage from "./features/auth/pages/ForgotPasswordPage.jsx";
 import LoginPage from "./features/auth/pages/LoginPage";
 import RegisterPage from "./features/auth/pages/RegisterPage";
+import ResetPasswordPage from "./features/auth/pages/ResetPasswordPage.jsx";
 import VerifyEmailPage from "./features/auth/pages/VerifyEmailPage";
 import DashboardPage from "./features/dashboard/pages/DashboardPage.jsx";
 
@@ -27,6 +29,9 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
