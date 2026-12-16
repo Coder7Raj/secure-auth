@@ -1,22 +1,7 @@
 [
   {
-    "audit_date": "2026-12-04",
-    "total": "7"
-  },
-  {
-    "audit_date": "2026-12-05",
-    "total": "23"
-  },
-  {
-    "audit_date": "2026-12-06",
-    "total": "15"
-  },
-  {
-    "audit_date": "2026-12-12",
-    "total": "10"
-  },
-  {
-    "audit_date": "2026-12-13",
-    "total": "1"
+    "total_login_audits": "1602",
+    "matching_existing_users": "0",
+    "resource_ids_without_users": "1602"
   }
 ]

@@ -36,6 +36,20 @@ describe("GET /api/v1/admin/users", () => {
 
   afterAll(async () => {
     try {
+      const users = await prisma.user.findMany({
+        where: {
+          email: {
+            startsWith: EMAIL_PREFIX,
+          },
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      const userIds = users.map((user) => user.id);
+
+      // Remove login history before deleting users.
       await prisma.loginAttempt.deleteMany({
         where: {
           email: {
@@ -43,11 +57,22 @@ describe("GET /api/v1/admin/users", () => {
           },
         },
       });
+
+      // Remove audit history before deleting users.
+      if (userIds.length > 0) {
+        await prisma.auditLog.deleteMany({
+          where: {
+            OR: [
+              { actorUserId: { in: userIds } },
+              { targetUserId: { in: userIds } },
+            ],
+          },
+        });
+      }
+
       await prisma.user.deleteMany({
         where: {
-          email: {
-            startsWith: EMAIL_PREFIX,
-          },
+          id: { in: userIds },
         },
       });
     } finally {

@@ -126,7 +126,19 @@ async function authenticateAs(user) {
 async function cleanupFixtures() {
   const userIds = [...createdUserIds];
 
-  if (userIds.length > 0) {
+  if (userIds.length === 0) return;
+
+  try {
+    // Delete login history before deleting users (FK uses ON DELETE SET NULL).
+    await prisma.loginAttempt.deleteMany({
+      where: {
+        email: {
+          startsWith: "role-management-test-",
+        },
+      },
+    });
+
+    // Remove audit history belonging to these test users.
     await prisma.auditLog.deleteMany({
       where: {
         OR: [
@@ -136,12 +148,15 @@ async function cleanupFixtures() {
       },
     });
 
+    // Finally remove the test users.
     await prisma.user.deleteMany({
-      where: { id: { in: userIds } },
+      where: {
+        id: { in: userIds },
+      },
     });
+  } finally {
+    createdUserIds.clear();
   }
-
-  createdUserIds.clear();
 }
 
 async function getRoleId(roleName) {
