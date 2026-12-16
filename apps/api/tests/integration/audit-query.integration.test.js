@@ -46,7 +46,7 @@ describe("Audit log query integration", () => {
       data: [
         {
           action: `${ACTION_PREFIX}ONE`,
-          resource: "USER",
+          resource: "AUDIT_QUERY_TEST",
           resourceId: "test-user-1",
           metadata: {
             previousStatus: "ACTIVE",
@@ -64,7 +64,7 @@ describe("Audit log query integration", () => {
         },
         {
           action: `${ACTION_PREFIX}THREE`,
-          resource: "USER",
+          resource: "AUDIT_QUERY_TEST",
           resourceId: "test-user-2",
         },
       ],
@@ -74,17 +74,30 @@ describe("Audit log query integration", () => {
   it("should return paginated audit logs", async () => {
     const result = await listAuditLogs({
       page: 1,
-      limit: 2,
-      action: undefined,
+      limit: 1,
+      resource: "AUDIT_QUERY_TEST",
     });
 
-    expect(result.logs).toHaveLength(2);
+    expect(result.logs).toHaveLength(1);
+
     expect(result.pagination).toMatchObject({
       page: 1,
-      limit: 2,
-      totalItems: expect.any(Number),
+      limit: 1,
+      totalItems: 2,
+      totalPages: 2,
       hasNextPage: true,
       hasPreviousPage: false,
+    });
+  });
+
+  it("should reject pagination beyond the maximum offset", async () => {
+    await expect(
+      listAuditLogs({
+        page: 10_002,
+        limit: 1,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
     });
   });
 

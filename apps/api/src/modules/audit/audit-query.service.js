@@ -1,28 +1,7 @@
 import { AppError } from "../../common/errors/app-error.js";
 import { prisma } from "../../lib/prisma.js";
+import { sanitizeAuditMetadata } from "./audit-metadata.js";
 import { listAuditLogsSchema } from "./schemas/list-audit-logs.schema.js";
-
-const SENSITIVE_KEY_PATTERN =
-  /password|passphrase|access.?token|refresh.?token|token.?hash|(^|[_-])token($|[_-])|secret|authorization|cookie|credential|api.?key/i;
-
-function sanitizeMetadata(value) {
-  if (Array.isArray(value)) {
-    return value.map(sanitizeMetadata);
-  }
-
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(
-      Object.entries(value).map(([key, nestedValue]) => [
-        key,
-        SENSITIVE_KEY_PATTERN.test(key)
-          ? "[REDACTED]"
-          : sanitizeMetadata(nestedValue),
-      ]),
-    );
-  }
-
-  return value;
-}
 
 export async function listAuditLogs(input) {
   const validation = listAuditLogsSchema.safeParse(input);
@@ -65,9 +44,7 @@ export async function listAuditLogs(input) {
       skip: (page - 1) * limit,
       take: limit,
 
-      orderBy: {
-        createdAt: sortOrder,
-      },
+      orderBy: [{ createdAt: sortOrder }, { id: sortOrder }],
 
       select: {
         id: true,
@@ -103,7 +80,8 @@ export async function listAuditLogs(input) {
   return {
     logs: logs.map((log) => ({
       ...log,
-      metadata: log.metadata === null ? null : sanitizeMetadata(log.metadata),
+      metadata:
+        log.metadata === null ? null : sanitizeAuditMetadata(log.metadata),
     })),
 
     pagination: {

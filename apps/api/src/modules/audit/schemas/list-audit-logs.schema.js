@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const MAX_AUDIT_LOG_OFFSET = 10_000;
+
 export const listAuditLogsSchema = z
   .object({
     page: z.coerce.number().int().min(1).default(1),
@@ -21,6 +23,10 @@ export const listAuditLogsSchema = z
     sortOrder: z.enum(["asc", "desc"]).default("desc"),
   })
   .strict()
+  .refine((data) => (data.page - 1) * data.limit <= MAX_AUDIT_LOG_OFFSET, {
+    message: "Requested audit log page exceeds the maximum offset.",
+    path: ["page"],
+  })
   .refine(
     (data) =>
       !data.startDate || !data.endDate || data.startDate <= data.endDate,

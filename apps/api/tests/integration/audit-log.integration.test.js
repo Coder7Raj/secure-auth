@@ -273,13 +273,27 @@ describe("Admin audit-log integration", () => {
   it("should sort audit logs in ascending order", async () => {
     const response = await auditRequest()
       .query({
-        action: "AUDIT_TEST_FIRST",
+        action: "AUDIT_TEST_PAGINATION",
         sortOrder: "asc",
       })
       .expect(200);
 
-    expect(response.body.data).toHaveLength(1);
-    expect(response.body.data[0].action).toBe("AUDIT_TEST_FIRST");
+    expect(response.body.data).toHaveLength(3);
+
+    const timestamps = response.body.data.map((log) =>
+      new Date(log.createdAt).getTime(),
+    );
+
+    expect(timestamps).toEqual([...timestamps].sort((a, b) => a - b));
+  });
+
+  it("should reject pagination beyond the maximum offset", async () => {
+    await auditRequest()
+      .query({
+        page: 10_002,
+        limit: 1,
+      })
+      .expect(400);
   });
 
   it("should filter audit logs by actor", async () => {
