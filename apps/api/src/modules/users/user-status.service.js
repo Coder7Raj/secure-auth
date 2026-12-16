@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AppError } from "../../common/errors/app-error.js";
 import { prisma } from "../../lib/prisma.js";
+import { withSerializableTransaction } from "../../lib/serializable-transaction.js";
 import { recordAuditEvent } from "../audit/audit-log.service.js";
 import { revokeAllSessionsInTransaction } from "../auth/session/session.service.js";
 
@@ -27,7 +28,8 @@ const updateUserStatusSchema = z
 export async function updateUserStatus(input) {
   const validatedInput = updateUserStatusSchema.parse(input);
 
-  return prisma.$transaction(
+  return withSerializableTransaction(
+    prisma,
     async (tx) => {
       const user = await tx.user.findUnique({
         where: {

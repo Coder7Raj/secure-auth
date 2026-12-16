@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AppError } from "../../common/errors/app-error.js";
 import { prisma } from "../../lib/prisma.js";
+import { withSerializableTransaction } from "../../lib/serializable-transaction.js";
 import { recordAuditEvent } from "../audit/audit-log.service.js";
 import {
   assignRoleBodySchema,
@@ -155,7 +156,8 @@ export async function assignRoleToUser(input) {
     throw new AppError("You cannot modify your own role assignments", 403);
   }
 
-  return prisma.$transaction(
+  return withSerializableTransaction(
+    prisma,
     async (tx) => {
       const { isSuperAdmin } = await requireActor(tx, actorUserId);
 
@@ -166,7 +168,11 @@ export async function assignRoleToUser(input) {
         }),
         tx.role.findUnique({
           where: { id: roleId },
-          select: { id: true, name: true, isSystem: true },
+          select: {
+            id: true,
+            name: true,
+            isSystem: true,
+          },
         }),
       ]);
 
@@ -194,7 +200,10 @@ export async function assignRoleToUser(input) {
       });
 
       if (existing) {
-        return { assigned: false, alreadyAssigned: true };
+        return {
+          assigned: false,
+          alreadyAssigned: true,
+        };
       }
 
       await tx.userRole.create({
@@ -219,7 +228,10 @@ export async function assignRoleToUser(input) {
       return {
         assigned: true,
         alreadyAssigned: false,
-        role: { id: role.id, name: role.name },
+        role: {
+          id: role.id,
+          name: role.name,
+        },
       };
     },
     { isolationLevel: "Serializable" },
@@ -238,7 +250,8 @@ export async function revokeRoleFromUser(input) {
     throw new AppError("You cannot modify your own role assignments", 403);
   }
 
-  return prisma.$transaction(
+  return withSerializableTransaction(
+    prisma,
     async (tx) => {
       const { isSuperAdmin } = await requireActor(tx, actorUserId);
 
