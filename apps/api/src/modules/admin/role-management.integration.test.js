@@ -10,6 +10,10 @@ import {
   expect,
   it,
 } from "vitest";
+import {
+  assignRoleToUser,
+  revokeRoleFromUser,
+} from "./role-management.service.js";
 
 // Safety guard: never run these integration tests against a non-test database.
 const databaseUrl = process.env.DATABASE_URL
@@ -712,6 +716,73 @@ describe("Role management integration", () => {
         .set("Origin", CLIENT_ORIGIN);
 
       expect(response.status).toBe(404);
+    });
+  });
+
+  describe("Service-level authorization", () => {
+    it("rejects a regular USER calling assignRoleToUser directly", async () => {
+      const roleId = await getRoleId("USER");
+
+      await expect(
+        assignRoleToUser({
+          userId: targetUser.id,
+          roleId,
+          actorUserId: regularUser.id,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 403,
+      });
+    });
+
+    it("rejects a regular USER calling revokeRoleFromUser directly", async () => {
+      const roleId = await getRoleId("USER");
+
+      await expect(
+        revokeRoleFromUser({
+          userId: targetUser.id,
+          roleId,
+          actorUserId: regularUser.id,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 403,
+      });
+    });
+
+    it("allows ADMIN to manage USER roles through the service", async () => {
+      const roleId = await getRoleId("USER");
+
+      await prisma.userRole.delete({
+        where: {
+          userId_roleId: {
+            userId: targetUser.id,
+            roleId,
+          },
+        },
+      });
+
+      await expect(
+        assignRoleToUser({
+          userId: targetUser.id,
+          roleId,
+          actorUserId: admin.id,
+        }),
+      ).resolves.toMatchObject({
+        assigned: true,
+      });
+    });
+
+    it("still prevents ADMIN from assigning privileged roles directly", async () => {
+      const roleId = await getRoleId("ADMIN");
+
+      await expect(
+        assignRoleToUser({
+          userId: targetUser.id,
+          roleId,
+          actorUserId: admin.id,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 403,
+      });
     });
   });
 });

@@ -36,9 +36,7 @@ async function requireActor(tx, actorUserId) {
               permissions: {
                 select: {
                   permission: {
-                    select: {
-                      key: true,
-                    },
+                    select: { key: true },
                   },
                 },
               },
