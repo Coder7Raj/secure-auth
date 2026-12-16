@@ -30,7 +30,18 @@ async function requireActor(tx, actorUserId) {
       roles: {
         select: {
           role: {
-            select: { name: true },
+            select: {
+              name: true,
+              permissions: {
+                select: {
+                  permission: {
+                    select: {
+                      key: true,
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -41,7 +52,21 @@ async function requireActor(tx, actorUserId) {
     throw new AppError("Authentication required", 401);
   }
 
-  return actor.roles.some(({ role }) => role.name === "SUPER_ADMIN");
+  const roleNames = actor.roles.map(({ role }) => role.name);
+
+  const permissions = new Set(
+    actor.roles.flatMap(({ role }) =>
+      role.permissions.map(({ permission }) => permission.key),
+    ),
+  );
+
+  if (!permissions.has("roles:assign:any")) {
+    throw new AppError("Insufficient permissions", 403);
+  }
+
+  return {
+    isSuperAdmin: roleNames.includes("SUPER_ADMIN"),
+  };
 }
 
 function enforceRoleBoundary(isSuperAdmin, roleName) {
@@ -115,8 +140,15 @@ export async function getRoleById(input) {
 }
 
 export async function assignRoleToUser(input) {
-  const { userId } = validate(userIdParamsSchema, input);
-  const { roleId } = validate(assignRoleBodySchema, input);
+  const { userId } = validate(userIdParamsSchema, {
+    userId: input.userId,
+  });
+
+  const { roleId } = validate(
+    assignRoleBodySchema,
+    input.body ?? { roleId: input.roleId },
+  );
+
   const actorUserId = actorSchema.parse(input.actorUserId);
 
   if (actorUserId === userId) {
@@ -125,7 +157,7 @@ export async function assignRoleToUser(input) {
 
   return prisma.$transaction(
     async (tx) => {
-      const isSuperAdmin = await requireActor(tx, actorUserId);
+      const { isSuperAdmin } = await requireActor(tx, actorUserId);
 
       const [targetUser, role] = await Promise.all([
         tx.user.findUnique({
@@ -195,7 +227,11 @@ export async function assignRoleToUser(input) {
 }
 
 export async function revokeRoleFromUser(input) {
-  const { userId, roleId } = validate(userRoleParamsSchema, input);
+  const { userId, roleId } = validate(userRoleParamsSchema, {
+    userId: input.userId,
+    roleId: input.roleId,
+  });
+
   const actorUserId = actorSchema.parse(input.actorUserId);
 
   if (actorUserId === userId) {
@@ -204,7 +240,7 @@ export async function revokeRoleFromUser(input) {
 
   return prisma.$transaction(
     async (tx) => {
-      const isSuperAdmin = await requireActor(tx, actorUserId);
+      const { isSuperAdmin } = await requireActor(tx, actorUserId);
 
       const [targetUser, role] = await Promise.all([
         tx.user.findUnique({

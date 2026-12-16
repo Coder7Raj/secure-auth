@@ -109,6 +109,37 @@ async function assignRole(userId, roleName) {
   });
 }
 
+async function runWithOnlyOneActiveSuperAdmin(testFn) {
+  const otherActiveSuperAdmins = await prisma.user.findMany({
+    where: {
+      status: "ACTIVE",
+      roles: { some: { role: { name: "SUPER_ADMIN" } } },
+      id: { not: target.id },
+    },
+    select: { id: true },
+  });
+  const otherIds = otherActiveSuperAdmins.map(({ id }) => id);
+
+  try {
+    if (otherIds.length > 0) {
+      await prisma.user.updateMany({
+        where: { id: { in: otherIds } },
+        data: { status: "SUSPENDED" },
+      });
+    }
+
+    await assignRole(target.id, "SUPER_ADMIN");
+    return await testFn();
+  } finally {
+    if (otherIds.length > 0) {
+      await prisma.user.updateMany({
+        where: { id: { in: otherIds } },
+        data: { status: "ACTIVE" },
+      });
+    }
+  }
+}
+
 // --------------------------------------------------
 // SETUP AND CLEANUP
 // --------------------------------------------------
@@ -164,33 +195,33 @@ afterAll(async () => {
 
 describe("updateUserStatus integration", () => {
   it("should prevent suspending the last active SUPER_ADMIN", async () => {
-    await assignRole(target.id, "SUPER_ADMIN");
+    await runWithOnlyOneActiveSuperAdmin(async () => {
+      await expect(updateTargetStatus("SUSPENDED")).rejects.toMatchObject({
+        statusCode: 409,
+      });
 
-    await expect(updateTargetStatus("SUSPENDED")).rejects.toMatchObject({
-      statusCode: 409,
+      const unchangedUser = await prisma.user.findUnique({
+        where: { id: target.id },
+        select: { status: true },
+      });
+
+      expect(unchangedUser.status).toBe("ACTIVE");
     });
-
-    const unchangedUser = await prisma.user.findUnique({
-      where: { id: target.id },
-      select: { status: true },
-    });
-
-    expect(unchangedUser.status).toBe("ACTIVE");
   });
 
   it("should prevent disabling the last active SUPER_ADMIN", async () => {
-    await assignRole(target.id, "SUPER_ADMIN");
+    await runWithOnlyOneActiveSuperAdmin(async () => {
+      await expect(updateTargetStatus("DISABLED")).rejects.toMatchObject({
+        statusCode: 409,
+      });
 
-    await expect(updateTargetStatus("DISABLED")).rejects.toMatchObject({
-      statusCode: 409,
+      const unchangedUser = await prisma.user.findUnique({
+        where: { id: target.id },
+        select: { status: true },
+      });
+
+      expect(unchangedUser.status).toBe("ACTIVE");
     });
-
-    const unchangedUser = await prisma.user.findUnique({
-      where: { id: target.id },
-      select: { status: true },
-    });
-
-    expect(unchangedUser.status).toBe("ACTIVE");
   });
   // ----------------------------------------------
   // SUSPENSION

@@ -48,8 +48,9 @@ export async function getRoleController(req, res, next) {
 export async function assignRoleController(req, res, next) {
   try {
     const result = await assignRoleToUser({
-      ...req.params,
-      ...req.body,
+      userId: req.params.userId,
+      roleId: req.body.roleId,
+      body: req.body,
       actorUserId: req.auth.userId,
     });
 
