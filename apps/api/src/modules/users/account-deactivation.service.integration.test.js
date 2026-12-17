@@ -120,6 +120,64 @@ async function assignRole(userId, roleName) {
   });
 }
 
+// async function runWithOnlyOneActiveSuperAdmin(testFn) {
+//   const otherActiveSuperAdmins = await prisma.user.findMany({
+//     where: {
+//       status: "ACTIVE",
+//       roles: {
+//         some: {
+//           role: {
+//             name: "SUPER_ADMIN",
+//           },
+//         },
+//       },
+//       id: {
+//         not: user.id,
+//       },
+//     },
+//     select: {
+//       id: true,
+//     },
+//   });
+
+//   const otherIds = otherActiveSuperAdmins.map(({ id }) => id);
+
+//   try {
+//     if (otherIds.length > 0) {
+//       await prisma.user.updateMany({
+//         where: {
+//           id: {
+//             in: otherIds,
+//           },
+//         },
+//         data: {
+//           status: "SUSPENDED",
+//         },
+//       });
+//     }
+
+//     await assignRole(user.id, "SUPER_ADMIN");
+
+//     return await testFn();
+//   } finally {
+//     if (otherIds.length > 0) {
+//       await prisma.user.updateMany({
+//         where: {
+//           id: {
+//             in: otherIds,
+//           },
+//         },
+//         data: {
+//           status: "ACTIVE",
+//         },
+//       });
+//     }
+//   }
+// }
+
+// --------------------------------------------------
+// SETUP AND CLEANUP
+// --------------------------------------------------
 async function runWithOnlyOneActiveSuperAdmin(testFn) {
   const otherActiveSuperAdmins = await prisma.user.findMany({
     where: {
@@ -137,6 +195,7 @@ async function runWithOnlyOneActiveSuperAdmin(testFn) {
     },
     select: {
       id: true,
+      status: true,
     },
   });
 
@@ -158,6 +217,22 @@ async function runWithOnlyOneActiveSuperAdmin(testFn) {
 
     await assignRole(user.id, "SUPER_ADMIN");
 
+    // Verify the fixture before executing the test.
+    const activeSuperAdminCount = await prisma.user.count({
+      where: {
+        status: "ACTIVE",
+        roles: {
+          some: {
+            role: {
+              name: "SUPER_ADMIN",
+            },
+          },
+        },
+      },
+    });
+
+    expect(activeSuperAdminCount).toBe(1);
+
     return await testFn();
   } finally {
     if (otherIds.length > 0) {
@@ -174,10 +249,6 @@ async function runWithOnlyOneActiveSuperAdmin(testFn) {
     }
   }
 }
-
-// --------------------------------------------------
-// SETUP AND CLEANUP
-// --------------------------------------------------
 
 beforeAll(async () => {
   testPasswordHash = await hashPassword(TEST_PASSWORD);

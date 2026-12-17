@@ -55,4 +55,26 @@ export const authService = {
     });
     return data;
   },
+
+  changePassword: async (payload) => {
+    const { data } = await api.post("/auth/change-password", payload);
+    return data;
+  },
+
+  getSessions: async () => {
+    const { data } = await api.get("/auth/sessions");
+    return data;
+  },
+
+  revokeSession: async (sessionId) => {
+    const { data } = await api.delete(
+      `/auth/sessions/${encodeURIComponent(sessionId)}`,
+    );
+    return data;
+  },
+
+  revokeOtherSessions: async () => {
+    const { data } = await api.delete("/auth/sessions/others");
+    return data;
+  },
 };

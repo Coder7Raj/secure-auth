@@ -85,7 +85,46 @@ describe("Session controllers", () => {
       expect(res.json).toHaveBeenCalledWith({
         success: true,
         data: {
-          sessions,
+          sessions: [
+            {
+              ...sessions[0],
+              isCurrent: false,
+            },
+          ],
+        },
+      });
+
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it("marks the authenticated user's current session", async () => {
+      const currentSession = {
+        id: "22222222-2222-4222-8222-222222222222",
+        ipAddress: "127.0.0.1",
+        userAgent: "Test browser",
+        deviceName: "Desktop",
+        createdAt: new Date(),
+        lastSeenAt: new Date(),
+        expiresAt: new Date(),
+      };
+
+      listActiveSessions.mockResolvedValue([currentSession]);
+
+      const req = createRequest();
+      const res = createResponse();
+      const next = vi.fn();
+
+      await listSessionsController(req, res, next);
+
+      expect(res.json).toHaveBeenCalledWith({
+        success: true,
+        data: {
+          sessions: [
+            {
+              ...currentSession,
+              isCurrent: true,
+            },
+          ],
         },
       });
 

@@ -34,7 +34,10 @@ export async function listSessionsController(req, res, next) {
     return res.status(200).json({
       success: true,
       data: {
-        sessions,
+        sessions: sessions.map((session) => ({
+          ...session,
+          isCurrent: session.id === req.auth.sessionId,
+        })),
       },
     });
   } catch (error) {

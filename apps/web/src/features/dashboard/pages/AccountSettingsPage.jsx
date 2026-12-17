@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 
 import { getApiError } from "../../../lib/axios.js";
 import { useAuth } from "../../auth/context/auth-context.js";
+import ActiveSessions from "../components/ActiveSessions.jsx";
+import ChangePasswordForm from "../components/ChangePasswordForm.jsx";
 
 function InfoItem({ label, value }) {
   return (
@@ -93,6 +95,10 @@ export default function AccountSettingsPage() {
           />
         </dl>
       </section>
+
+      <ChangePasswordForm />
+
+      <ActiveSessions />
 
       <section className="rounded-xl border border-red-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-start gap-3">
