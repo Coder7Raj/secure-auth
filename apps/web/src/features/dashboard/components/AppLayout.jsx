@@ -4,6 +4,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  Shield,
   ShieldCheck,
   Users,
   X,
@@ -46,6 +47,12 @@ const administrationItems = [
     to: "/admin/audit-logs",
     icon: ClipboardList,
     permission: "audit-logs:read:any",
+  },
+  {
+    label: "Roles & Permissions",
+    to: "/admin/roles-permissions",
+    icon: Shield,
+    permission: "roles:read:any",
   },
 ];
 
