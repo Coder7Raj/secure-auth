@@ -4,6 +4,7 @@ import {
   Menu,
   Settings,
   ShieldCheck,
+  Users,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -31,6 +32,12 @@ const administrationItems = [
     label: "Admin dashboard",
     to: "/admin/dashboard",
     icon: ShieldCheck,
+    permission: "users:read:any",
+  },
+  {
+    label: "Users",
+    to: "/admin/users",
+    icon: Users,
     permission: "users:read:any",
   },
 ];
