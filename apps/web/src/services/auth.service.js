@@ -48,4 +48,11 @@ export const authService = {
     });
     return data;
   },
+
+  deactivateAccount: async (currentPassword) => {
+    const { data } = await api.post("/users/me/deactivate", {
+      currentPassword,
+    });
+    return data;
+  },
 };

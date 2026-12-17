@@ -1,4 +1,11 @@
-import { LayoutDashboard, LogOut, Menu, ShieldCheck, X } from "lucide-react";
+import {
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Settings,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
@@ -10,6 +17,11 @@ const navigationItems = [
     label: "Dashboard",
     to: "/dashboard",
     icon: LayoutDashboard,
+  },
+  {
+    label: "Settings",
+    to: "/settings",
+    icon: Settings,
   },
 ];
 

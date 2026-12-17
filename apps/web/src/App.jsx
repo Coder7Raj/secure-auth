@@ -7,6 +7,7 @@ import RegisterPage from "./features/auth/pages/RegisterPage.jsx";
 import ResetPasswordPage from "./features/auth/pages/ResetPasswordPage.jsx";
 import VerifyEmailPage from "./features/auth/pages/VerifyEmailPage.jsx";
 import AppLayout from "./features/dashboard/components/AppLayout.jsx";
+import AccountSettingsPage from "./features/dashboard/pages/AccountSettingsPage.jsx";
 import DashboardPage from "./features/dashboard/pages/DashboardPage.jsx";
 
 function NotFoundPage() {
@@ -37,6 +38,7 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/settings" element={<AccountSettingsPage />} />
           </Route>
         </Route>
 

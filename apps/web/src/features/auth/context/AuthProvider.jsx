@@ -63,6 +63,17 @@ export default function AuthProvider({ children }) {
     }
   }, [bootstrap]);
 
+  const deactivateAccount = useCallback(async (currentPassword) => {
+    const response = await authService.deactivateAccount(currentPassword);
+
+    // The backend has committed deactivation and cleared both cookies.
+    setUser(null);
+    setStatus("unauthenticated");
+    setError(null);
+
+    return response;
+  }, []);
+
   const login = useCallback(
     async (credentials) => {
       await authService.login(credentials);
@@ -117,8 +128,9 @@ export default function AuthProvider({ children }) {
       isAuthenticated: status === "authenticated",
       login,
       logout,
+      deactivateAccount,
     }),
-    [user, status, error, login, logout],
+    [user, status, error, login, logout, deactivateAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
