@@ -19,7 +19,8 @@
     "db:studio:test": "dotenv -e .env.test -- prisma studio",
     "db:check": "node src/scripts/check-db.js",
     "db:check:test": "dotenv -e .env.test -- node src/scripts/check-db.js",
-    "db:seed": "node prisma/seed.js"
+    "db:seed": "node prisma/seed.js",
+    "admin:bootstrap": "node src/scripts/bootstrap-super-admin.js"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

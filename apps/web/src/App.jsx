@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import AdminDashboardRoute from "./features/admin/pages/AdminDashboardPage";
 import ProtectedRoute from "./features/auth/components/ProtectedRoute.jsx";
 import ForgotPasswordPage from "./features/auth/pages/ForgotPasswordPage.jsx";
 import LoginPage from "./features/auth/pages/LoginPage.jsx";
@@ -44,6 +45,13 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/settings" element={<AccountSettingsPage />} />
+
+            {/* Administration */}
+            <Route
+              path="/admin"
+              element={<Navigate to="/admin/dashboard" replace />}
+            />
+            <Route path="/admin/dashboard" element={<AdminDashboardRoute />} />
           </Route>
         </Route>
 

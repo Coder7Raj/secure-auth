@@ -9,10 +9,11 @@ import {
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 
+import { hasPermission } from "../../../lib/authorization.js";
 import { getApiError } from "../../../lib/axios.js";
 import { useAuth } from "../../auth/context/auth-context.js";
 
-const navigationItems = [
+const workspaceItems = [
   {
     label: "Dashboard",
     to: "/dashboard",
@@ -25,6 +26,15 @@ const navigationItems = [
   },
 ];
 
+const administrationItems = [
+  {
+    label: "Admin dashboard",
+    to: "/admin/dashboard",
+    icon: ShieldCheck,
+    permission: "users:read:any",
+  },
+];
+
 function getUserInitials(user) {
   const firstName = user?.firstName?.trim() || "";
   const lastName = user?.lastName?.trim() || "";
@@ -32,6 +42,41 @@ function getUserInitials(user) {
   const initials = `${firstName.charAt(0)}${lastName.charAt(0)}`;
 
   return initials || user?.email?.charAt(0)?.toUpperCase() || "U";
+}
+
+function NavigationSection({ title, items, closeSidebar }) {
+  return (
+    <div className="mb-7">
+      <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        {title}
+      </p>
+
+      <nav aria-label={`${title} navigation`} className="space-y-1">
+        {items.map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end
+              onClick={closeSidebar}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+                  isActive
+                    ? "bg-indigo-50 text-indigo-700"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`
+              }
+            >
+              <Icon className="h-5 w-5" />
+              {item.label}
+            </NavLink>
+          );
+        })}
+      </nav>
+    </div>
+  );
 }
 
 export default function AppLayout() {
@@ -43,6 +88,10 @@ export default function AppLayout() {
   const [logoutError, setLogoutError] = useState("");
 
   const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(" ");
+
+  const visibleAdministrationItems = administrationItems.filter((item) =>
+    hasPermission(user, item.permission),
+  );
 
   async function handleLogout() {
     setIsLoggingOut(true);
@@ -95,35 +144,20 @@ export default function AppLayout() {
           </button>
         </div>
 
-        <div className="flex-1 px-4 py-6">
-          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Workspace
-          </p>
+        <div className="flex-1 overflow-y-auto px-4 py-6">
+          <NavigationSection
+            title="Workspace"
+            items={workspaceItems}
+            closeSidebar={closeSidebar}
+          />
 
-          <nav aria-label="Main navigation" className="space-y-1">
-            {navigationItems.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end
-                  onClick={closeSidebar}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-                      isActive
-                        ? "bg-indigo-50 text-indigo-700"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`
-                  }
-                >
-                  <Icon className="h-5 w-5" />
-                  {item.label}
-                </NavLink>
-              );
-            })}
-          </nav>
+          {visibleAdministrationItems.length > 0 && (
+            <NavigationSection
+              title="Administration"
+              items={visibleAdministrationItems}
+              closeSidebar={closeSidebar}
+            />
+          )}
         </div>
 
         <div className="border-t border-slate-200 p-4">
