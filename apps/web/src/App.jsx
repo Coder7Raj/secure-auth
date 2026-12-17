@@ -51,7 +51,6 @@ export default function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/settings" element={<AccountSettingsPage />} />
 
-            {/* Administration */}
             {/* Administration: user management */}
             <Route element={<PermissionRoute permission="users:read:any" />}>
               <Route
