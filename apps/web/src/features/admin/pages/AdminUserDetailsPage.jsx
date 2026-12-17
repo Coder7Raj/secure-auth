@@ -10,7 +10,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { hasPermission, hasRole } from "../../../lib/authorization";
 import { adminService } from "../../../services/admin.service";
+import { useAuth } from "../../auth/context/auth-context.js";
 
 const STATUS_STYLES = {
   ACTIVE: "bg-green-100 text-green-700",
@@ -72,6 +74,56 @@ export default function AdminUserDetailsPage() {
   const [details, setDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+  const { user: currentUser } = useAuth();
+
+  const [availableRoles, setAvailableRoles] = useState([]);
+  const [selectedRoleId, setSelectedRoleId] = useState("");
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [pendingAction, setPendingAction] = useState(null);
+
+  const canManageStatus = hasPermission(currentUser, "users:suspend:any");
+
+  const canManageRoles = hasPermission(currentUser, "roles:assign:any");
+
+  const isSuperAdmin = hasRole(currentUser, "SUPER_ADMIN");
+
+  const isSelf = Boolean(
+    currentUser?.id && details?.user?.id === currentUser.id,
+  );
+
+  useEffect(() => {
+    if (!canManageRoles || isSelf) return;
+
+    let cancelled = false;
+
+    async function loadRoles() {
+      try {
+        const response = await adminService.listRoles();
+
+        if (!cancelled) {
+          const roles = response.data || [];
+
+          // An ordinary ADMIN must not be offered privileged roles.
+          setAvailableRoles(
+            isSuperAdmin ? roles : roles.filter((role) => role.name === "USER"),
+          );
+        }
+      } catch {
+        if (!cancelled) {
+          setActionError("Unable to load available roles.");
+        }
+      }
+    }
+
+    loadRoles();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canManageRoles, isSelf, isSuperAdmin]);
 
   //   const loadUser = useCallback(async () => {
   //     setLoading(true);
@@ -101,8 +153,6 @@ export default function AdminUserDetailsPage() {
   //   useEffect(() => {
   //     loadUser();
   //   }, [loadUser]);
-
-  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -149,6 +199,90 @@ export default function AdminUserDetailsPage() {
   function loadUser() {
     setRefreshKey((current) => current + 1);
   }
+
+  const showActionMessage = (message) => {
+    setActionError("");
+    setActionSuccess(message);
+  };
+
+  const executeAction = async () => {
+    if (!pendingAction || actionLoading || isSelf) return;
+
+    setActionLoading(true);
+    setActionError("");
+    setActionSuccess("");
+
+    try {
+      if (pendingAction.type === "status") {
+        await adminService.updateUserStatus(userId, pendingAction.status);
+
+        showActionMessage(
+          `User status changed to ${pendingAction.status.replaceAll("_", " ")}.`,
+        );
+      }
+
+      if (pendingAction.type === "assign-role") {
+        await adminService.assignRole(userId, pendingAction.roleId);
+
+        showActionMessage("Role assigned successfully.");
+        setSelectedRoleId("");
+      }
+
+      if (pendingAction.type === "revoke-role") {
+        await adminService.revokeRole(userId, pendingAction.roleId);
+
+        showActionMessage("Role revoked successfully.");
+      }
+
+      setPendingAction(null);
+      await loadUser();
+    } catch (err) {
+      setActionError(
+        err.response?.data?.message ||
+          "The requested action could not be completed.",
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const requestStatusChange = (status) => {
+    if (!canManageStatus || isSelf || status === user.status) return;
+
+    setPendingAction({
+      type: "status",
+      status,
+      title: "Change user status",
+      description: `Are you sure you want to change this user's status to ${status.replaceAll("_", " ")}?`,
+    });
+  };
+
+  const requestRoleAssignment = () => {
+    if (!canManageRoles || isSelf || !selectedRoleId) return;
+
+    const role = availableRoles.find((item) => item.id === selectedRoleId);
+
+    if (!role) return;
+
+    setPendingAction({
+      type: "assign-role",
+      roleId: role.id,
+      title: "Assign role",
+      description: `Are you sure you want to assign the ${role.name} role to this user?`,
+    });
+  };
+
+  const requestRoleRevocation = (role) => {
+    if (!canManageRoles || isSelf) return;
+
+    setPendingAction({
+      type: "revoke-role",
+      roleId: role.id,
+      title: "Revoke role",
+      description: `Are you sure you want to revoke the ${role.name} role from this user?`,
+    });
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center">
@@ -248,6 +382,111 @@ export default function AdminUserDetailsPage() {
         </div>
       </Section>
 
+      <Section title="Account management" icon={ShieldCheck}>
+        {isSelf && (
+          <p className="mb-4 rounded-lg bg-yellow-50 p-3 text-sm text-yellow-800">
+            You cannot manage your own account from the admin panel.
+          </p>
+        )}
+
+        {actionError && (
+          <div
+            role="alert"
+            className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
+            {actionError}
+          </div>
+        )}
+
+        {actionSuccess && (
+          <div
+            role="status"
+            className="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700"
+          >
+            {actionSuccess}
+          </div>
+        )}
+
+        <div className="grid gap-6 md:grid-cols-2">
+          {/* Status management */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-semibold text-gray-900">Account status</h3>
+
+            <p className="mt-1 text-sm text-gray-500">
+              Current status: {user.status.replaceAll("_", " ")}
+            </p>
+
+            {canManageStatus && !isSelf ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {["ACTIVE", "SUSPENDED", "DISABLED"].map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    disabled={actionLoading || user.status === status}
+                    onClick={() => requestStatusChange(status)}
+                    className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {status.replaceAll("_", " ")}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-gray-500">
+                {isSelf
+                  ? "Self-management is unavailable."
+                  : "You do not have permission to change user status."}
+              </p>
+            )}
+          </div>
+
+          {/* Role assignment */}
+          <div className="rounded-lg border border-gray-200 p-4">
+            <h3 className="font-semibold text-gray-900">Assign a role</h3>
+
+            {canManageRoles && !isSelf ? (
+              <>
+                <select
+                  value={selectedRoleId}
+                  onChange={(event) => setSelectedRoleId(event.target.value)}
+                  disabled={actionLoading}
+                  className="mt-4 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-gray-500"
+                >
+                  <option value="">Select a role</option>
+
+                  {availableRoles
+                    .filter(
+                      (role) =>
+                        !user.roles?.some(
+                          (assigned) => assigned.id === role.id,
+                        ),
+                    )
+                    .map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.name}
+                      </option>
+                    ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={requestRoleAssignment}
+                  disabled={!selectedRoleId || actionLoading}
+                  className="mt-3 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Assign role
+                </button>
+              </>
+            ) : (
+              <p className="mt-3 text-xs text-gray-500">
+                {isSelf
+                  ? "Self-management is unavailable."
+                  : "You do not have permission to manage roles."}
+              </p>
+            )}
+          </div>
+        </div>
+      </Section>
+
       {/* Roles */}
       <Section title="Assigned roles" icon={ShieldCheck}>
         {user.roles?.length ? (
@@ -275,6 +514,19 @@ export default function AdminUserDetailsPage() {
                       {permission.key}
                     </span>
                   ))}
+
+                  {canManageRoles &&
+                    !isSelf &&
+                    (isSuperAdmin || role.name === "USER") && (
+                      <button
+                        type="button"
+                        onClick={() => requestRoleRevocation(role)}
+                        disabled={actionLoading}
+                        className="mt-4 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40"
+                      >
+                        Revoke role
+                      </button>
+                    )}
                 </div>
               </div>
             ))}
@@ -405,6 +657,51 @@ export default function AdminUserDetailsPage() {
         <Clock size={14} />
         Activity data is limited to the most recent records returned by the API.
       </div>
+
+      {pendingAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-action-title"
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+          >
+            <h2
+              id="admin-action-title"
+              className="text-lg font-semibold text-gray-900"
+            >
+              {pendingAction.title}
+            </h2>
+
+            <p className="mt-3 text-sm leading-6 text-gray-600">
+              {pendingAction.description}
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={() => setPendingAction(null)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={executeAction}
+                className="rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
+              >
+                {actionLoading ? "Processing..." : "Confirm"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
