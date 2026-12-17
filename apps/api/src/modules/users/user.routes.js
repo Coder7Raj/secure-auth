@@ -2,6 +2,8 @@ import { Router } from "express";
 
 import { requireAuth } from "../../common/middleware/require-auth.js";
 import { requirePermission } from "../../common/middleware/require-permission.js";
+import { getCurrentUserController } from "../auth/controllers/get-current-user.controller.js";
+import { updateProfileController } from "./profile.controller.js";
 
 const router = Router();
 
@@ -9,14 +11,14 @@ router.get(
   "/me",
   requireAuth,
   requirePermission("profile:read:self"),
-  (req, res) => {
-    res.status(200).json({
-      success: true,
-      data: {
-        userId: req.auth.userId,
-      },
-    });
-  },
+  getCurrentUserController,
+);
+
+router.patch(
+  "/me",
+  requireAuth,
+  requirePermission("profile:update:self"),
+  updateProfileController,
 );
 
 export default router;

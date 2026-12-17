@@ -9,8 +9,10 @@ const auditEventSchema = z
     action: z.string().trim().min(1).max(100),
     resource: z.string().trim().min(1).max(100).nullable().optional(),
     resourceId: z.string().trim().min(1).max(100).nullable().optional(),
-    ipAddress: z.string().nullable().optional(),
-    userAgent: z.string().nullable().optional(),
+    // ipAddress: z.string().nullable().optional(),
+    // userAgent: z.string().nullable().optional(),
+    ipAddress: z.string().max(45).nullable().optional(),
+    userAgent: z.string().max(512).nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
@@ -41,8 +43,10 @@ export async function recordAuditEvent(event, { db = prisma } = {}) {
       action,
       resource: resource ?? null,
       resourceId: resourceId ?? null,
-      ipAddress: ipAddress?.slice(0, 45) ?? null,
-      userAgent: userAgent?.slice(0, 512) ?? null,
+      // ipAddress: ipAddress?.slice(0, 45) ?? null,
+      // userAgent: userAgent?.slice(0, 512) ?? null,
+      ipAddress: ipAddress ?? null,
+      userAgent: userAgent ?? null,
       ...(metadata !== undefined
         ? { metadata: sanitizeAuditMetadata(metadata) }
         : {}),

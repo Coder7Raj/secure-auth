@@ -70,20 +70,38 @@ describe("recordAuditEvent", () => {
     });
   });
 
-  it("truncates IP address and user-agent values", async () => {
-    const ipAddress = "1".repeat(60);
-    const userAgent = "A".repeat(600);
+  // it("truncates IP address and user-agent values", async () => {
+  //   const ipAddress = "1".repeat(60);
+  //   const userAgent = "A".repeat(600);
 
-    await recordAuditEvent({
-      action: "USER_LOGIN",
-      ipAddress,
-      userAgent,
-    });
+  //   await recordAuditEvent({
+  //     action: "USER_LOGIN",
+  //     ipAddress,
+  //     userAgent,
+  //   });
 
-    const { data } = mocks.createAuditLog.mock.calls[0][0];
+  //   const { data } = mocks.createAuditLog.mock.calls[0][0];
 
-    expect(data.ipAddress).toHaveLength(45);
-    expect(data.userAgent).toHaveLength(512);
+  //   expect(data.ipAddress).toHaveLength(45);
+  //   expect(data.userAgent).toHaveLength(512);
+  // });
+
+  it("rejects IP addresses and user-agent values exceeding maximum lengths", async () => {
+    await expect(
+      recordAuditEvent({
+        action: "TEST_EVENT",
+        ipAddress: "x".repeat(46),
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      recordAuditEvent({
+        action: "TEST_EVENT",
+        userAgent: "x".repeat(513),
+      }),
+    ).rejects.toThrow();
+
+    expect(mocks.createAuditLog).not.toHaveBeenCalled();
   });
 
   it("redacts sensitive metadata keys recursively", async () => {

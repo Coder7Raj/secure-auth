@@ -1,5 +1,14 @@
+import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireAuth: vi.fn(),
@@ -7,6 +16,23 @@ const mocks = vi.hoisted(() => ({
 }));
 
 let app;
+let prisma;
+let testUser;
+
+const databaseUrl = process.env.DATABASE_URL
+  ? new URL(process.env.DATABASE_URL)
+  : null;
+
+if (
+  !databaseUrl ||
+  databaseUrl.hostname !== "localhost" ||
+  databaseUrl.port !== "5540" ||
+  databaseUrl.pathname !== "/secure_auth_test"
+) {
+  throw new Error(
+    "Integration tests require secure_auth_test on localhost:5540",
+  );
+}
 
 async function loadApp() {
   vi.resetModules();
@@ -44,6 +70,31 @@ async function loadApp() {
 }
 
 describe("GET /api/v1/users/me", () => {
+  beforeAll(async () => {
+    ({ prisma } = await import("../../src/lib/prisma.js"));
+    await prisma.$connect();
+    testUser = await prisma.user.create({
+      data: {
+        id: "11111111-1111-4111-8111-111111111111",
+        email: `user-routes-test-${randomUUID()}@example.com`,
+        passwordHash: "integration-test-only",
+        firstName: "Test",
+        lastName: "User",
+        status: "ACTIVE",
+      },
+    });
+  });
+
+  afterAll(async () => {
+    try {
+      if (testUser) {
+        await prisma.user.delete({ where: { id: testUser.id } });
+      }
+    } finally {
+      await prisma?.$disconnect();
+    }
+  });
+
   beforeEach(async () => {
     vi.clearAllMocks();
 
@@ -72,7 +123,17 @@ describe("GET /api/v1/users/me", () => {
     expect(response.body).toEqual({
       success: true,
       data: {
-        userId: "11111111-1111-4111-8111-111111111111",
+        user: {
+          id: testUser.id,
+          email: testUser.email,
+          firstName: "Test",
+          lastName: "User",
+          status: "ACTIVE",
+          emailVerifiedAt: null,
+          createdAt: expect.any(String),
+          roles: [],
+          permissions: [],
+        },
       },
     });
   });
