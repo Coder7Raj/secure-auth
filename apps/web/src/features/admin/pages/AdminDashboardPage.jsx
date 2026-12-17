@@ -35,6 +35,68 @@ function EmptyState({ message }) {
   return <p className="text-sm text-slate-500">{message}</p>;
 }
 
+function LoginTrend({ data = [] }) {
+  const recentDays = data.slice(-14);
+
+  const maxAttempts = Math.max(
+    1,
+    ...recentDays.map((item) => item.successful + item.failed),
+  );
+
+  if (recentDays.length === 0) {
+    return <EmptyState message="No login trend data available." />;
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+        <span className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
+          Successful
+        </span>
+
+        <span className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded-sm bg-red-500" />
+          Failed
+        </span>
+      </div>
+
+      {recentDays.map((item) => {
+        const total = item.successful + item.failed;
+        const successfulWidth = (item.successful / maxAttempts) * 100;
+        const failedWidth = (item.failed / maxAttempts) * 100;
+
+        return (
+          <div
+            key={item.date}
+            className="grid grid-cols-[100px_1fr_48px] items-center gap-3"
+          >
+            <span className="text-xs text-slate-500">{item.date}</span>
+
+            <div className="flex h-3 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full bg-emerald-500"
+                style={{ width: `${successfulWidth}%` }}
+                title={`${item.successful} successful`}
+              />
+
+              <div
+                className="h-full bg-red-500"
+                style={{ width: `${failedWidth}%` }}
+                title={`${item.failed} failed`}
+              />
+            </div>
+
+            <span className="text-right text-xs font-semibold text-slate-700">
+              {total}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function AdminDashboardPage() {
   const [days, setDays] = useState(30);
   const [dashboard, setDashboard] = useState(null);
@@ -290,6 +352,10 @@ export default function AdminDashboardPage() {
         ) : (
           <EmptyState message="No registration trend data available." />
         )}
+      </Section>
+
+      <Section title="Daily login trend">
+        <LoginTrend data={trends?.logins ?? []} />
       </Section>
 
       <p className="text-xs text-slate-400">

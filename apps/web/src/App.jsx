@@ -5,6 +5,7 @@ import AdminDashboardRoute from "./features/admin/pages/AdminDashboardPage";
 import AdminRolesPermissionsPage from "./features/admin/pages/AdminRolesPermissionsPage.jsx";
 import AdminUserDetailsPage from "./features/admin/pages/AdminUserDetailsPage.jsx";
 import AdminUsersPage from "./features/admin/pages/AdminUsersPage.jsx";
+import PermissionRoute from "./features/auth/components/PermissionRoute.jsx";
 import ProtectedRoute from "./features/auth/components/ProtectedRoute.jsx";
 import ForgotPasswordPage from "./features/auth/pages/ForgotPasswordPage.jsx";
 import LoginPage from "./features/auth/pages/LoginPage.jsx";
@@ -51,21 +52,40 @@ export default function App() {
             <Route path="/settings" element={<AccountSettingsPage />} />
 
             {/* Administration */}
+            {/* Administration: user management */}
+            <Route element={<PermissionRoute permission="users:read:any" />}>
+              <Route
+                path="/admin"
+                element={<Navigate to="/admin/dashboard" replace />}
+              />
+              <Route
+                path="/admin/dashboard"
+                element={<AdminDashboardRoute />}
+              />
+              <Route path="/admin/users" element={<AdminUsersPage />} />
+              <Route
+                path="/admin/users/:userId"
+                element={<AdminUserDetailsPage />}
+              />
+            </Route>
+
+            {/* Administration: audit logs */}
             <Route
-              path="/admin"
-              element={<Navigate to="/admin/dashboard" replace />}
-            />
-            <Route path="/admin/dashboard" element={<AdminDashboardRoute />} />
-            <Route path="/admin/users" element={<AdminUsersPage />} />
-            <Route
-              path="/admin/users/:userId"
-              element={<AdminUserDetailsPage />}
-            />
-            <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
-            <Route
-              path="/admin/roles-permissions"
-              element={<AdminRolesPermissionsPage />}
-            />
+              element={<PermissionRoute permission="audit-logs:read:any" />}
+            >
+              <Route
+                path="/admin/audit-logs"
+                element={<AdminAuditLogsPage />}
+              />
+            </Route>
+
+            {/* Administration: roles and permissions */}
+            <Route element={<PermissionRoute permission="roles:read:any" />}>
+              <Route
+                path="/admin/roles-permissions"
+                element={<AdminRolesPermissionsPage />}
+              />
+            </Route>
           </Route>
         </Route>
 
