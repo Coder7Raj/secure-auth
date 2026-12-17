@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import AdminAuditLogsPage from "./features/admin/pages/AdminAuditLogsPage.jsx";
 import AdminDashboardRoute from "./features/admin/pages/AdminDashboardPage";
 import AdminUserDetailsPage from "./features/admin/pages/AdminUserDetailsPage.jsx";
 import AdminUsersPage from "./features/admin/pages/AdminUsersPage.jsx";
@@ -59,6 +60,7 @@ export default function App() {
               path="/admin/users/:userId"
               element={<AdminUserDetailsPage />}
             />
+            <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
           </Route>
         </Route>
 

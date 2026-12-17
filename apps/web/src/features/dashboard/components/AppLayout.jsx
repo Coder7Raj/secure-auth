@@ -1,4 +1,5 @@
 import {
+  ClipboardList,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -39,6 +40,12 @@ const administrationItems = [
     to: "/admin/users",
     icon: Users,
     permission: "users:read:any",
+  },
+  {
+    label: "Audit Logs",
+    to: "/admin/audit-logs",
+    icon: ClipboardList,
+    permission: "audit-logs:read:any",
   },
 ];
 
