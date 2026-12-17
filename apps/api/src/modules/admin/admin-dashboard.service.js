@@ -1,5 +1,6 @@
 import { AppError } from "../../common/errors/app-error.js";
 import { prisma } from "../../lib/prisma.js";
+import { buildDailyTrends } from "./dashboard-trends.js";
 import { dashboardQuerySchema } from "./schemas/admin-dashboard.schema.js";
 
 export async function getAdminDashboard(input = {}) {
@@ -172,6 +173,13 @@ export async function getAdminDashboard(input = {}) {
   const statusCounts = Object.fromEntries(
     usersByStatus.map((item) => [item.status, item._count._all]),
   );
+
+  const trends = buildDailyTrends({
+    startDate,
+    endDate: now,
+    registrations,
+    loginActivity,
+  });
   return {
     generatedAt: now,
     period: {
@@ -220,17 +228,18 @@ export async function getAdminDashboard(input = {}) {
       })),
     },
 
-    trends: {
-      registrations: registrations.map((item) => ({
-        date: item.date,
-        count: item.count,
-      })),
+    // trends: {
+    //   registrations: registrations.map((item) => ({
+    //     date: item.date,
+    //     count: item.count,
+    //   })),
 
-      logins: loginActivity.map((item) => ({
-        date: item.date,
-        successful: item.successful,
-        failed: item.failed,
-      })),
-    },
+    //   logins: loginActivity.map((item) => ({
+    //     date: item.date,
+    //     successful: item.successful,
+    //     failed: item.failed,
+    //   })),
+    // },
+    trends,
   };
 }
