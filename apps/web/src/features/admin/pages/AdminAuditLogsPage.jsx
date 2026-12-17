@@ -107,10 +107,60 @@ export default function AdminAuditLogsPage() {
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
+  // useEffect(() => {
+  //   let cancelled = false;
 
-    const loadLogs = async () => {
+  //   const loadLogs = async () => {
+  //     setLoading(true);
+  //     setError("");
+
+  //     const params = {
+  //       page,
+  //       limit,
+  //       sortOrder,
+  //     };
+
+  //     for (const [key, value] of Object.entries(appliedFilters)) {
+  //       if (value.trim()) {
+  //         params[key] = value.trim();
+  //       }
+  //     }
+
+  //     try {
+  //       const response = await adminService.listAuditLogs(params);
+
+  //       if (cancelled) return;
+
+  //       setLogs(response.data || []);
+  //       setPagination(response.pagination || null);
+  //     } catch (err) {
+  //       if (cancelled) return;
+
+  //       setLogs([]);
+  //       setPagination(null);
+
+  //       setError(
+  //         err.response?.data?.message ||
+  //           "Failed to load audit logs. Please try again.",
+  //       );
+  //     } finally {
+  //       if (!cancelled) {
+  //         setLoading(false);
+  //       }
+  //     }
+  //   };
+
+  //   loadLogs();
+
+  //   return () => {
+  //     cancelled = true;
+  //   };
+  // }, [page, limit, sortOrder, appliedFilters, refreshKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadLogs() {
       setLoading(true);
       setError("");
 
@@ -127,14 +177,14 @@ export default function AdminAuditLogsPage() {
       }
 
       try {
-        const response = await adminService.listAuditLogs(params);
-
-        if (cancelled) return;
+        const response = await adminService.listAuditLogs(params, {
+          signal: controller.signal,
+        });
 
         setLogs(response.data || []);
         setPagination(response.pagination || null);
       } catch (err) {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
 
         setLogs([]);
         setPagination(null);
@@ -144,19 +194,16 @@ export default function AdminAuditLogsPage() {
             "Failed to load audit logs. Please try again.",
         );
       } finally {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
-    };
+    }
 
     loadLogs();
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [page, limit, sortOrder, appliedFilters, refreshKey]);
-
   const updateFilter = (key, value) => {
     setFilters((current) => ({
       ...current,

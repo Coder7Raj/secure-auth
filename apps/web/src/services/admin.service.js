@@ -1,8 +1,12 @@
 import api from "../lib/axios.js";
 
 export const adminService = {
-  getDashboard: async (params = {}) => {
-    const { data } = await api.get("/admin/dashboard", { params });
+  getDashboard: async (params = {}, config = {}) => {
+    const { data } = await api.get("/admin/dashboard", {
+      ...config,
+      params,
+    });
+
     return data;
   },
 
@@ -62,8 +66,12 @@ export const adminService = {
     return data;
   },
 
-  listAuditLogs: async (params = {}) => {
-    const { data } = await api.get("/admin/audit-logs", { params });
+  listAuditLogs: async (params = {}, config = {}) => {
+    const { data } = await api.get("/admin/audit-logs", {
+      ...config,
+      params,
+    });
+
     return data;
   },
 };

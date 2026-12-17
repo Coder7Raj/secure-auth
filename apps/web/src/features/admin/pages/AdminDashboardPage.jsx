@@ -104,28 +104,62 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
+  // useEffect(() => {
+  //   let active = true;
+
+  //   async function loadDashboard() {
+  //     setLoading(true);
+  //     setError("");
+
+  //     try {
+  //       const response = await adminService.getDashboard({ days });
+
+  //       if (active) {
+  //         setDashboard(response.data);
+  //       }
+  //     } catch (err) {
+  //       if (active) {
+  //         setError(
+  //           err.response?.data?.message ||
+  //             "Unable to load the admin dashboard.",
+  //         );
+  //       }
+  //     } finally {
+  //       if (active) {
+  //         setLoading(false);
+  //       }
+  //     }
+  //   }
+
+  //   loadDashboard();
+
+  //   return () => {
+  //     active = false;
+  //   };
+  // }, [days, refreshKey]);
+
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
 
     async function loadDashboard() {
       setLoading(true);
       setError("");
 
       try {
-        const response = await adminService.getDashboard({ days });
+        const response = await adminService.getDashboard(
+          { days },
+          { signal: controller.signal },
+        );
 
-        if (active) {
-          setDashboard(response.data);
-        }
+        setDashboard(response.data);
       } catch (err) {
-        if (active) {
-          setError(
-            err.response?.data?.message ||
-              "Unable to load the admin dashboard.",
-          );
-        }
+        if (controller.signal.aborted) return;
+
+        setError(
+          err.response?.data?.message || "Unable to load the admin dashboard.",
+        );
       } finally {
-        if (active) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
@@ -133,9 +167,7 @@ export default function AdminDashboardPage() {
 
     loadDashboard();
 
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [days, refreshKey]);
 
   if (loading) {
