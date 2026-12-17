@@ -95,7 +95,7 @@ export default function AdminUserDetailsPage() {
   );
 
   useEffect(() => {
-    if (!canManageRoles || isSelf) return;
+    if (!canManageRoles || !details || isSelf) return;
 
     let cancelled = false;
 
@@ -123,7 +123,7 @@ export default function AdminUserDetailsPage() {
     return () => {
       cancelled = true;
     };
-  }, [canManageRoles, isSelf, isSuperAdmin]);
+  }, [canManageRoles, isSelf, isSuperAdmin, details]);
 
   //   const loadUser = useCallback(async () => {
   //     setLoading(true);
@@ -273,7 +273,7 @@ export default function AdminUserDetailsPage() {
   };
 
   const requestRoleRevocation = (role) => {
-    if (!canManageRoles || isSelf) return;
+    if (!canManageRoles || !details || isSelf) return;
 
     setPendingAction({
       type: "revoke-role",
@@ -514,20 +514,19 @@ export default function AdminUserDetailsPage() {
                       {permission.key}
                     </span>
                   ))}
-
-                  {canManageRoles &&
-                    !isSelf &&
-                    (isSuperAdmin || role.name === "USER") && (
-                      <button
-                        type="button"
-                        onClick={() => requestRoleRevocation(role)}
-                        disabled={actionLoading}
-                        className="mt-4 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40"
-                      >
-                        Revoke role
-                      </button>
-                    )}
                 </div>
+                {canManageRoles &&
+                  !isSelf &&
+                  (isSuperAdmin || role.name === "USER") && (
+                    <button
+                      type="button"
+                      onClick={() => requestRoleRevocation(role)}
+                      disabled={actionLoading}
+                      className="mt-4 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40"
+                    >
+                      Revoke role
+                    </button>
+                  )}
               </div>
             ))}
           </div>

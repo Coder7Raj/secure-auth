@@ -98,7 +98,7 @@ export default function AdminUsersPage() {
   //   }, [loadUsers]);
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
 
     async function fetchUsers() {
       setLoading(true);
@@ -115,20 +115,20 @@ export default function AdminUsersPage() {
         if (filters.search) params.search = filters.search;
         if (filters.status) params.status = filters.status;
 
-        const response = await adminService.listUsers(params);
-
-        if (cancelled) return;
+        const response = await adminService.listUsers(params, {
+          signal: controller.signal,
+        });
 
         setUsers(response.data);
         setPagination(response.pagination);
       } catch (err) {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
 
         setError(getApiError(err).message);
         setUsers([]);
         setPagination(null);
       } finally {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setLoading(false);
         }
       }
@@ -136,10 +136,9 @@ export default function AdminUsersPage() {
 
     fetchUsers();
 
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [page, limit, filters, refreshKey]);
+
   function updateFilter(name, value) {
     setFilters((current) => ({
       ...current,

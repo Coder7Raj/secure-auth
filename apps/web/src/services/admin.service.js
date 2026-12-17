@@ -6,8 +6,12 @@ export const adminService = {
     return data;
   },
 
-  listUsers: async (params = {}) => {
-    const { data } = await api.get("/admin/users", { params });
+  listUsers: async (params = {}, config = {}) => {
+    const { data } = await api.get("/admin/users", {
+      ...config,
+      params,
+    });
+
     return data;
   },
 
