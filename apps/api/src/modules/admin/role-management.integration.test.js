@@ -732,6 +732,46 @@ describe("Role management integration", () => {
 
       expect(response.status).toBe(404);
     });
+
+    it("prevents revoking the last active SUPER_ADMIN role", async () => {
+      const superAdminRoleId = await getRoleId("SUPER_ADMIN");
+
+      // Keep the existing superAdmin fixture as the only active SUPER_ADMIN.
+      await prisma.user.updateMany({
+        where: {
+          status: "ACTIVE",
+          id: { not: superAdmin.id },
+          roles: {
+            some: {
+              roleId: superAdminRoleId,
+            },
+          },
+        },
+        data: {
+          status: "SUSPENDED",
+        },
+      });
+
+      // Attempt to revoke the actor's own role.
+      const response = await request(app)
+        .delete(`${API}/admin/users/${superAdmin.id}/roles/${superAdminRoleId}`)
+        .set("Cookie", superAdminCookies)
+        .set("Origin", CLIENT_ORIGIN);
+
+      expect(response.status).toBe(403);
+
+      // Verify the role assignment still exists.
+      const assignment = await prisma.userRole.findUnique({
+        where: {
+          userId_roleId: {
+            userId: superAdmin.id,
+            roleId: superAdminRoleId,
+          },
+        },
+      });
+
+      expect(assignment).not.toBeNull();
+    });
   });
 
   describe("Service-level authorization", () => {
