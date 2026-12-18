@@ -11,7 +11,8 @@
   "compilerOptions": {
     "paths": {
       "@/*": ["./src/*"]
-    }
+    },
+    "types": ["node"]
   },
   "exclude": ["node_modules", "dist"]
 }

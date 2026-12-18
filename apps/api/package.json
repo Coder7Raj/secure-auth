@@ -20,7 +20,8 @@
     "db:check": "node src/scripts/check-db.js",
     "db:check:test": "dotenv -e .env.test -- node src/scripts/check-db.js",
     "db:seed": "node prisma/seed.js",
-    "admin:bootstrap": "node src/scripts/bootstrap-super-admin.js"
+    "admin:bootstrap": "node src/scripts/bootstrap-super-admin.js",
+    "db:deploy": "prisma migrate deploy"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
