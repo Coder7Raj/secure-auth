@@ -96,6 +96,7 @@ export default function AdminRolesPermissionsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
   const [detailError, setDetailError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
 
   const assignedKeys = useMemo(
     () =>
@@ -161,7 +162,7 @@ export default function AdminRolesPermissionsPage() {
     return () => {
       cancelled = true;
     };
-  }, [canReadPermissions]);
+  }, [canReadPermissions, retryKey]);
 
   //   useEffect(() => {
   //     if (!selectedRoleId) {
@@ -262,7 +263,7 @@ export default function AdminRolesPermissionsPage() {
           </p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => setRetryKey((current) => current + 1)}
             className="mt-3 rounded-lg bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
           >
             Retry
