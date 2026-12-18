@@ -86,7 +86,9 @@ export default function AdminUserDetailsPage() {
 
   const canManageStatus = hasPermission(currentUser, "users:suspend:any");
 
-  const canManageRoles = hasPermission(currentUser, "roles:assign:any");
+  const canManageRoles =
+    hasPermission(currentUser, "roles:assign:any") &&
+    hasPermission(currentUser, "roles:read:any");
 
   const isSuperAdmin = hasRole(currentUser, "SUPER_ADMIN");
 
