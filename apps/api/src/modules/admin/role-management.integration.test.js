@@ -799,5 +799,56 @@ describe("Role management integration", () => {
         statusCode: 403,
       });
     });
+
+    it("rejects role changes by an inactive actor", async () => {
+      const inactiveAdmin = await createTestUser("ADMIN", "SUSPENDED");
+      const roleId = await getRoleId("USER");
+
+      await expect(
+        assignRoleToUser({
+          userId: targetUser.id,
+          roleId,
+          actorUserId: inactiveAdmin.id,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 401,
+      });
+
+      await expect(
+        revokeRoleFromUser({
+          userId: targetUser.id,
+          roleId,
+          actorUserId: inactiveAdmin.id,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 401,
+      });
+    });
+
+    it("prevents assigning privileged roles to inactive users", async () => {
+      const suspendedTarget = await createTestUser("USER", "SUSPENDED");
+      const adminRoleId = await getRoleId("ADMIN");
+
+      await expect(
+        assignRoleToUser({
+          userId: suspendedTarget.id,
+          roleId: adminRoleId,
+          actorUserId: superAdmin.id,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+      });
+
+      const assignment = await prisma.userRole.findUnique({
+        where: {
+          userId_roleId: {
+            userId: suspendedTarget.id,
+            roleId: adminRoleId,
+          },
+        },
+      });
+
+      expect(assignment).toBeNull();
+    });
   });
 });

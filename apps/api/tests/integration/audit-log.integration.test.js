@@ -63,6 +63,7 @@ describe("Admin audit-log integration", () => {
           firstName: "Audit",
           lastName: "Integration",
           status: "ACTIVE",
+          emailVerifiedAt: new Date(),
           roles: {
             create: {
               role: {
@@ -84,8 +85,18 @@ describe("Admin audit-log integration", () => {
         .send({
           email: user.email,
           password: PASSWORD,
-        })
-        .expect(200);
+        });
+
+      if (response.status !== 200) {
+        console.error("LOGIN FAILED:", {
+          email: user.email,
+          status: response.status,
+          body: response.body,
+          text: response.text,
+        });
+      }
+
+      expect(response.status).toBe(200);
 
       return response.headers["set-cookie"];
     }
