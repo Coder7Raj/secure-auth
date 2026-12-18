@@ -280,4 +280,34 @@ describe("Admin RBAC integration", () => {
       })
       .expect(400);
   });
+
+  it("should reject role changes by an inactive administrator", async () => {
+    const inactiveAdmin = await createUser(adminRole, [adminPermission]);
+
+    const target = await createUser(userRole);
+
+    // First authenticate while the administrator is ACTIVE.
+    const cookies = await login(inactiveAdmin);
+
+    // Then suspend the administrator.
+    await prisma.user.update({
+      where: { id: inactiveAdmin.id },
+      data: { status: "SUSPENDED" },
+    });
+
+    // Attempt to assign a role.
+    await request(app)
+      .post(`/api/v1/admin/users/${target.id}/roles`)
+      .set("Cookie", cookies)
+      .set("Origin", "http://localhost:5173")
+      .send({ roleId: adminRole.id })
+      .expect(401);
+
+    // Attempt to revoke a role.
+    await request(app)
+      .delete(`/api/v1/admin/users/${target.id}/roles/${userRole.id}`)
+      .set("Cookie", cookies)
+      .set("Origin", "http://localhost:5173")
+      .expect(401);
+  });
 });
